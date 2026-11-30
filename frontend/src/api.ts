@@ -159,11 +159,12 @@ export async function updateSeries(
   lookupEnabled?: boolean,
   lookupChapters?: number,
   systemPromptPreset?: string,
+  glossaryExtraction?: boolean,
 ): Promise<Series> {
   const api = getApi()
   // ?? (not ||): an empty string must reach the backend, or clearing a series
   // prompt would never be saved.
-  const result = await api.update_series(seriesId, title, language, targetLanguage || null, systemPrompt ?? null, workerId ?? null, iterationLock ?? null, autoFixCjk ?? null, imageFolder ?? null, revisionPass ?? null, lookupEnabled ?? null, lookupChapters ?? null, systemPromptPreset ?? null)
+  const result = await api.update_series(seriesId, title, language, targetLanguage || null, systemPrompt ?? null, workerId ?? null, iterationLock ?? null, autoFixCjk ?? null, imageFolder ?? null, revisionPass ?? null, lookupEnabled ?? null, lookupChapters ?? null, systemPromptPreset ?? null, glossaryExtraction ?? null)
   if (isApiError(result)) throw new Error(result.message)
   return result as Series
 }
@@ -888,9 +889,9 @@ export interface RequestParams {
 }
 
 /** What LWNTL will actually send for this provider + model (uses the saved config). */
-export async function describeRequestParams(provider: string, model: string): Promise<RequestParams> {
+export async function describeRequestParams(provider: string, model: string, reasoning?: Record<string, string | boolean>): Promise<RequestParams> {
   const api = getApi()
-  const result = await api.describe_request_params(provider, model)
+  const result = await api.describe_request_params(provider, model, reasoning ?? null)
   if (isApiError(result)) throw new Error(result.message)
   return result as RequestParams
 }
@@ -1017,4 +1018,48 @@ export async function qaApplyFixes(seriesId: string, categories: string[]): Prom
   const result = await api.qa_apply_fixes(seriesId, JSON.stringify(categories), null)
   if (isApiError(result)) throw new Error(result.message)
   return result as { chapters: number; categories: Record<string, number> }
+}
+
+export interface IllustrationProposal {
+  chapterId: string
+  chapterNumber: string
+  chapterTitle: string
+  id: string
+  placeholder: string
+  kind: 'moved' | 'missing'
+  sourcePercent: number
+  sourceBefore: string
+  sourceAfter: string
+  fromSlot: number | null
+  fromPercent: number | null
+  from: { before: string; after: string } | null
+  toSlot: number
+  toPercent: number
+  to: { before: string; after: string }
+  around: { n: number; text: string }[]
+  method: 'ai' | 'estimate'
+  sure: boolean
+  fingerprint: string
+}
+
+export interface IllustrationPreview {
+  items: IllustrationProposal[]
+  checkedChapters: number
+  errors: string[]
+  worker: string
+}
+
+export async function illustrationPreview(seriesId: string, useAi = true): Promise<IllustrationPreview> {
+  const api = getApi()
+  const result = await api.illustration_preview(seriesId, useAi)
+  if (isApiError(result)) throw new Error(result.message)
+  return result as IllustrationPreview
+}
+
+export async function illustrationApply(seriesId: string,
+  items: { chapterId: string; id: string; slot: number; fingerprint: string }[]): Promise<{ moved: number; chapters: number; skipped: string[] }> {
+  const api = getApi()
+  const result = await api.illustration_apply(seriesId, JSON.stringify(items))
+  if (isApiError(result)) throw new Error(result.message)
+  return result as { moved: number; chapters: number; skipped: string[] }
 }

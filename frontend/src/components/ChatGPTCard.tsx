@@ -15,7 +15,7 @@ import { Loader2, LogIn, LogOut, ExternalLink } from 'lucide-react'
 import { chatgptStatus, chatgptLogin, chatgptCancelLogin, chatgptDisconnect, getConfig } from '../api'
 import type { ChatGPTStatus } from '../api'
 import { useAppStore } from '../store/appStore'
-import type { AppConfig, EffortSetting } from '../types'
+
 
 export const MANAGE_USAGE_URL = 'https://chatgpt.com/settings/usage'
 
@@ -44,13 +44,12 @@ function ContinueButton({ onClick, busy }: { onClick: () => void; busy: boolean 
   )
 }
 
-export function ChatGPTCard({ config, onSave }: { config: AppConfig; onSave: (c: AppConfig) => Promise<void> | void }) {
+export function ChatGPTCard() {
   const setConfig = useAppStore(s => s.setConfig)
   const [status, setStatus] = useState<ChatGPTStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [welcome, setWelcome] = useState(false)
   const wasPending = useRef(false)
-  const effort = (config.chatgptReasoningEffort ?? 'default') as EffortSetting
 
   const refresh = async () => {
     try {
@@ -92,13 +91,6 @@ export function ChatGPTCard({ config, onSave }: { config: AppConfig; onSave: (c:
   }
 
   const pending = status?.login.status === 'pending'
-  const effortBtn = (v: EffortSetting, label: string) => (
-    <Button variant="ghost" key={v} onClick={() => onSave({ ...config, chatgptReasoningEffort: v })}
-      style={{ borderRadius: 'var(--radius)',  padding: '3px 9px', fontSize: '10px', fontWeight: 600, border: '1px solid var(--color-border)', cursor: 'pointer',
-        backgroundColor: effort === v ? 'var(--bg-green,#28E272)' : 'var(--color-surface)', color: effort === v ? 'var(--on-accent,#111)' : 'var(--color-text-muted)' }}>
-      {label}
-    </Button>
-  )
 
   return (
     <div className="flex flex-col gap-3 p-4" style={{ borderRadius: 'var(--radius)',  border: '1px solid var(--color-border)', backgroundColor: 'var(--color-surface)', boxShadow: 'var(--shadow-sm)' }}>
@@ -119,15 +111,8 @@ export function ChatGPTCard({ config, onSave }: { config: AppConfig; onSave: (c:
             <strong>{status.email}</strong>
             <span style={{ marginLeft: 'auto' }}><ChatGPTPlanBadge /></span>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span style={{ fontSize: '11px', fontWeight: 600, textTransform: 'none' }}>Reasoning</span>
-            <div className="flex gap-1 flex-wrap">
-              {effortBtn('default', 'Default')}{effortBtn('low', 'Low')}{effortBtn('medium', 'Med')}{effortBtn('high', 'High')}{effortBtn('xhigh', 'XHigh')}{effortBtn('max', 'Max')}{effortBtn('ultra', 'Ultra')}
-            </div>
-          </div>
           <p style={{ fontSize: '10px', color: 'var(--color-text-subtle)', lineHeight: 1.5 }}>
-            Model paket ChatGPT tidak bisa mematikan reasoning: Low adalah yang paling ringan (dan bawaan sebagian besar model).
-            Level yang tidak ada di model terpilih dipetakan ke yang terdekat (mis. Ultra → Max di Luna).
+            Reasoning diatur per worker di tab Worker (model paket ChatGPT tidak bisa mematikannya; Low paling ringan).
             Temperature dan batas output tidak dikirim; daftar model mengikuti paketmu (pilih di tab Worker).
           </p>
           <Button variant="ghost" onClick={disconnect} className="flex items-center gap-1.5 self-start"

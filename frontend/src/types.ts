@@ -76,6 +76,15 @@ export interface WorkerProfile {
   model: string
   maxConcurrent?: number
   deepseekApiKeyId?: string
+  /** Thinking settings of this worker, keyed like the provider-wide config fields
+   *  (e.g. deepseekThinking, chatgptReasoningEffort, gatewayReasoningEffort). */
+  reasoning?: Record<string, string | boolean>
+  /** Extra prompt rules for this worker's model, appended to the system prompt. */
+  promptAddendum?: string
+  /** Rewrite dash overuse in this worker's finished translations (no AI). */
+  dashCleanup?: boolean
+  /** Turn copied source commas in stammers ("Fe, Fento") into hyphens (no AI). */
+  stutterCleanup?: boolean
 }
 
 export interface WorkerStatus extends WorkerProfile {
@@ -111,6 +120,8 @@ export interface Series {
   autoFixCjk: boolean
   imageFolder: string
   revisionPass: boolean
+  /** Separate model call that extracts terms when the translation has no usable table (default on). */
+  glossaryExtraction?: boolean
   lookupEnabled: boolean
   lookupChapters: number
   systemPrompt: string
@@ -387,6 +398,9 @@ export interface ModelInfo {
   maxOutput?: number
   created?: number | string
   description?: string
+  /** Reasoning levels this model accepts (ChatGPT plan, some gateways). */
+  reasoningLevels?: string[]
+  defaultReasoning?: string
 }
 
 export interface ModelCatalog {

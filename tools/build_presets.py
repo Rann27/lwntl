@@ -223,12 +223,46 @@ def convert_tiers(body: str, t: dict) -> str:
     return "\n".join(keep)
 
 
+# The package only says "stutter hyphen"; models that copy the source's commas
+# ("Fen, to", "Nn, ah") need it spelled out. The source's own ellipsis (……) is a
+# separate mark and stays an ellipsis, so a comma inside a broken word or sound
+# always becomes a hyphen. Written without em dashes on purpose: models imitate
+# the punctuation they read.
+HALTING_GUIDE = {
+    "EN": (
+        "- In the source, a comma inside a broken word, syllable, or sound always marks a stammer: it becomes a hyphen, "
+        "never a comma: \"Y- yes\", \"Fe- Fento\", a word split in the middle \"Fen- to\", a broken sound \"Nn- ah\". "
+        "The source's own ellipsis (……) stays an ellipsis (...). Keep a comma only where English speech would have one anyway (\"Well, fine.\")."
+    ),
+    "ID": (
+        "- Di teks sumber, koma di dalam kata, suku kata, atau bunyi yang terpatah selalu berarti gagap: jadikan tanda hubung, "
+        "jangan koma: \"I-iya\", \"Fe-Fento\", kata yang terbelah di tengah \"Fen-to\", bunyi yang terpatah \"Nn-ah\". "
+        "Elipsis bawaan sumber (……) tetap jadi elipsis (...). Koma hanya dipakai di tempat yang memang wajar dalam ucapan bahasa Indonesia biasa (\"Ya, sudahlah.\")."
+    ),
+}
+
+
+def adjust_punctuation(ins: str, tgt: str) -> str:
+    """LWNTL's punctuation fixes on top of the package (see HALTING_GUIDE)."""
+    if tgt == "ID":
+        # Target-language examples must show target punctuation: "Aku iri── eh" teaches ──.
+        ins = re.sub(r"(?<=[A-Za-z])──", "—", ins)
+    lines = ins.split(chr(10))
+    idx = [i for i, ln in enumerate(lines)
+           if ln.startswith(("- When a character is startled", "- Ketika karakter terkejut"))]
+    if len(idx) != 1:
+        raise SystemExit(f"stutter rule not found exactly once ({len(idx)})")
+    lines[idx[0] + 1:idx[0] + 1] = HALTING_GUIDE[tgt].split(chr(10))
+    return chr(10).join(lines)
+
+
 def build_pair(pair_dir: Path) -> dict:
     src, tgt = pair_dir.name.split("-")
     t = TEXT[tgt]
     ins = drop_sections((pair_dir / "instruction.md").read_text(encoding="utf-8").replace(chr(13) + chr(10), chr(10)))
     if "金貨五〇〇枚" in ins:
         ins = ins.replace("金貨五〇〇枚", NUMBER_EXAMPLE[src])
+    ins = adjust_punctuation(ins, tgt)
     start = (pair_dir / "start.md").read_text(encoding="utf-8")
     secs = sections(start)
 

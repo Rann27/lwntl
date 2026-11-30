@@ -33,6 +33,11 @@ def _chapter_locked(fn):
     return wrapper
 
 
+def _normalize_newlines(text: str) -> str:
+    """Store text with \n only: a CRLF source hides its blank lines from paragraph splitting."""
+    return (text or "").replace("\r\n", "\n").replace("\r", "\n")
+
+
 def get_series_dir() -> Path:
     return get_profile_data_dir() / 'series'
 
@@ -225,7 +230,7 @@ def create_chapter(series_id: str, number: str, title: str, raw_content: str,
         "seriesId": series_id,
         "chapterNumber": number,
         "title": title,
-        "rawContent": raw_content,
+        "rawContent": _normalize_newlines(raw_content),
         "translatedContent": "",
         "summary": "",
         "status": "pending",
@@ -391,7 +396,7 @@ def update_chapter(series_id: str, chapter_id: str, number: str, title: str, raw
     
     chapter["chapterNumber"] = number
     chapter["title"] = title
-    chapter["rawContent"] = raw_content
+    chapter["rawContent"] = _normalize_newlines(raw_content)
     chapter["updatedAt"] = datetime.utcnow().isoformat() + 'Z'
     
     # Write updated chapter.json
@@ -624,7 +629,7 @@ def mark_done_with_raw(series_id: str, chapter_id: str) -> Dict[str, Any]:
         raise FileNotFoundError(f"Chapter {chapter_id} not found in series {series_id}")
     if chapter.get("status") == "processing":
         raise ValueError("Bab ini sedang diterjemahkan. Tunggu sampai selesai atau batalkan dulu.")
-    raw = chapter.get("rawContent", "")
+    raw = _normalize_newlines(chapter.get("rawContent", ""))
     if not raw.strip():
         raise ValueError("Raw bab ini kosong.")
 

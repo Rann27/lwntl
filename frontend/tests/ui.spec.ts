@@ -269,6 +269,41 @@ test('all terms: grouped inconsistencies ignore other terms\' names and can be u
   await expect(dialog.getByRole('button', { name: /薬屋/ })).toBeVisible()
 })
 
+for (const theme of ['light', 'dark']) test(`illustrations: ${theme} preview, nudge and move only the ticked ones`, async ({ page }) => {
+  await installMockApi(page, theme)
+  await page.goto('/#/series/series-1/settings')
+  await page.locator('button').filter({ hasText: /QA Scan/i }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Ilustrasi' }).click()
+  await dialog.getByRole('button', { name: /periksa dengan ai/i }).click()
+  // a sure proposal starts ticked, an unsure one does not
+  await expect(dialog.getByRole('checkbox', { name: /image_a\.jpg di bab 1/ })).toBeChecked()
+  await expect(dialog.getByRole('checkbox', { name: /image_b\.jpg di bab 2/ })).not.toBeChecked()
+  await expect(dialog.getByText('Perlu dicek', { exact: true })).toBeVisible()
+  const axe = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(axe.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([])
+  // nudging moves the spot and shows the new neighbours
+  await dialog.getByRole('button', { name: 'Geser ke bawah satu paragraf' }).first().click()
+  await expect(dialog.getByText('(digeser)')).toBeVisible()
+  await expect(dialog.getByText('Paragraph seven.')).toBeVisible()
+  await dialog.getByRole('button', { name: /pindahkan ilustrasi/i }).click()
+  await expect(dialog.getByText(/1 ilustrasi dipindahkan di 1 bab/)).toBeVisible()
+  const call = await page.evaluate(() => (window as any).__uiFixture.calls.find((c: any) => c.method === 'illustration_apply'))
+  expect(JSON.parse(call.args[1])).toEqual([{ chapterId: 'chapter-1', id: '0:image_a.jpg', slot: 6, fingerprint: 'abc' }])
+})
+
+test('glossary extraction call can be switched off per series', async ({ page }) => {
+  await installMockApi(page)
+  await page.goto('/#/series/series-1/settings')
+  const toggle = page.getByRole('switch', { name: 'Ekstraksi glosarium' })
+  await expect(toggle).toBeChecked()
+  await toggle.click()
+  await expect(page.getByText(/Bab tanpa tabel tidak menambah istilah/)).toBeVisible()
+  await page.getByRole('button', { name: /save settings|simpan pengaturan/i }).click()
+  const call = await page.evaluate(() => (window as any).__uiFixture.calls.filter((c: any) => c.method === 'update_series').pop())
+  expect(call.args[13]).toBe(false)
+})
+
 test('library loads even when the pywebview bridge binds its methods late', async ({ page }) => {
   const errors: string[] = []
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
@@ -323,4 +358,43 @@ test('chapter list and library cards follow translation events live', async ({ p
     w.onBatchStatus({ status: 'translating', seriesId: 'series-1', completed: 1, total: 2 })
   })
   await expect(card.getByText('5 / 6 bab')).toBeVisible()
+})
+
+test('glossary table cut off mid-row is still stripped (no CJK false alarm)', async ({ page }) => {
+  await installMockApi(page)
+  await page.addInitScript(() => {
+    const ch = (window as any).__uiFixture.chapters[0]
+    ch.status = 'done'
+    ch.translatedContent = 'The story ends here.\n\n◆\n\n| Source Term | Translated Term | Notes |\n|---|---|---|\n| 五章 | Chapter 5 | chapter title |\n| 鰹節 | katsuobushi | dried bonito |\n| '
+  })
+  await page.goto('/#/series/series-1/chapter/chapter-1')
+  await expect(page.getByText('The story ends here.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /CJK character\(s\) detected/ })).toHaveCount(0)
+
+  const results = await page.evaluate(async () => {
+    const { stripGlossaryTable } = await import('/src/utils/stripGlossaryTable.ts')
+    const head = 'Text end.\n\n| Source Term | Translated Term | Notes |\n|---|---|---|\n| 五章 | Chapter 5 | t |\n'
+    return [
+      stripGlossaryTable(head + '| '),
+      stripGlossaryTable(head + '| 鰹節 | katsuo'),
+      stripGlossaryTable('Text end.\n\n---\n\n' + head.slice(11)),
+      stripGlossaryTable('Just text.\nSecond line.'),
+    ]
+  })
+  expect(results).toEqual(['Text end.', 'Text end.', 'Text end.', 'Just text.\nSecond line.'])
+})
+
+test('thinking is set per worker and saved with the worker', async ({ page }) => {
+  await installMockApi(page)
+  await page.goto('/#/settings')
+  await page.getByRole('tab', { name: 'Provider & API', exact: true }).click()
+  await expect(page.getByText('Thinking dan effort diatur per worker').first()).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Worker', exact: true }).click()
+  const group = page.getByRole('radiogroup', { name: 'Reasoning effort: Worker 1' })
+  await group.getByRole('radio', { name: 'High', exact: true }).click()
+  await expect(group.getByRole('radio', { name: 'High', exact: true })).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('button', { name: /simpan workers/i }).click()
+  const saved = await page.evaluate(() => (window as any).__uiFixture.calls.filter((c: any) => c.method === 'save_config').pop()?.args[0])
+  expect(saved.workers[0].reasoning).toEqual({ openaiReasoningEffort: 'high' })
 })

@@ -233,7 +233,8 @@ def is_scene_marker(text: str) -> bool:
 
 def split_paragraphs(text: str) -> List[str]:
     """Paragraphs of a translated body, as the editor and exporter see them."""
-    return [p.strip() for p in (text or "").split("\n\n") if p.strip()]
+    text = (text or "").replace("\r\n", "\n")
+    return [p.strip() for p in text.split("\n\n") if p.strip()]
 
 
 def is_dialogue(paragraph: str) -> bool:

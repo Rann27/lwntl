@@ -195,6 +195,8 @@ DEFAULT_CONFIG = {
     # Email of the account signed in with ChatGPT (tokens live in chatgpt_auth.json).
     "chatgptAccount": "",
     "chatgptReasoningEffort": "default",
+    # OpenAI-compatible gateways (Experiential Labs, UncensoredLLM, OpenAI Compatible)
+    "gatewayReasoningEffort": "default",
     "experientialApiKey": "",
     "uncensoredllmApiKey": "",
     "openaicompatApiKey": "",
@@ -226,6 +228,48 @@ _DEEPSEEK_MODEL_ALIASES = {
 _SHUTDOWN_ALIASES = {
     "gemini": {"gemini-3.1-flash-lite-preview": "gemini-3.1-flash-lite"},
 }
+
+
+# Thinking / reasoning settings, per provider. Each worker keeps its own copy in
+# worker["reasoning"]; the provider-wide values above are only the starting point
+# for workers created before thinking moved to the worker (and for new workers).
+REASONING_KEYS: Dict[str, tuple] = {
+    "zhipuai": ("zhipuaiThinking", "zhipuaiReasoningEffort"),
+    "qwen": ("qwenThinking",),
+    "openai": ("openaiReasoningEffort",),
+    "gemini": ("geminiReasoningEffort",),
+    "anthropic": ("anthropicEffort",),
+    "xai": ("xaiReasoningEffort",),
+    "moonshot": ("moonshotReasoningEffort", "moonshotThinking"),
+    "deepseek": ("deepseekThinking", "deepseekReasoningEffort"),
+    "mimo": ("mimoThinking", "mimoReasoningEffort"),
+    "chatgpt": ("chatgptReasoningEffort",),
+    "openrouter": ("openrouterReasoning",),
+    "experiential": ("gatewayReasoningEffort",),
+    "uncensoredllm": ("gatewayReasoningEffort",),
+    "openaicompat": ("gatewayReasoningEffort",),
+}
+
+
+def worker_reasoning(config: Dict[str, Any], worker: Dict[str, Any], provider: str) -> Dict[str, Any]:
+    """The worker's thinking settings for its provider, filled from the provider-wide values."""
+    own = worker.get("reasoning") if isinstance(worker.get("reasoning"), dict) else {}
+    out = {}
+    for key in REASONING_KEYS.get(provider, ()):
+        out[key] = own[key] if key in own else config.get(key, DEFAULT_CONFIG.get(key))
+    return out
+
+
+def worker_config(config: Dict[str, Any], worker: Dict[str, Any]) -> Dict[str, Any]:
+    """Config for one request on this worker: its provider, model, key and thinking settings."""
+    result = {**config}
+    result["provider"] = worker.get("provider") or config.get("provider")
+    result["model"] = worker.get("model") or config.get("model")
+    result["workerLabel"] = worker.get("label", "")
+    if worker.get("deepseekApiKeyId"):
+        result["deepseekApiKeyId"] = worker["deepseekApiKeyId"]
+    result.update(worker_reasoning(config, worker, result["provider"]))
+    return result
 
 
 def _normalize_workers(config: Dict[str, Any]) -> Dict[str, Any]:
@@ -262,6 +306,17 @@ def _normalize_workers(config: Dict[str, Any]) -> Dict[str, Any]:
             "model": model,
             "maxConcurrent": max(1, int(worker.get("maxConcurrent") or 1)),
         }
+        reasoning = worker_reasoning(config, worker, provider)
+        if reasoning:
+            normalized_worker["reasoning"] = reasoning
+        # Extra instructions for this worker's model only (appended to the system prompt).
+        addendum = str(worker.get("promptAddendum") or "").strip()[:6000]
+        if addendum:
+            normalized_worker["promptAddendum"] = addendum
+        if worker.get("dashCleanup"):
+            normalized_worker["dashCleanup"] = True
+        if worker.get("stutterCleanup"):
+            normalized_worker["stutterCleanup"] = True
         # Preserve the worker-specific DeepSeek key selection. Without this, the
         # field is stripped on every get_config()/save_config() and the worker
         # silently falls back to the default (first) key.

@@ -31,7 +31,7 @@ from .extractor import strip_glossary_table
 from .placeholder import is_placeholder_line
 
 SAFE_CATEGORIES = ("typography", "marks", "macron", "tone", "homoglyph", "bold", "italic_spacing", "quotes",
-                   "ejaan", "acronym")
+                   "ejaan", "acronym", "dashes", "stutter")
 # Applied automatically by the agent run before review. Lexical categories
 # (ejaan, acronym) and quote-style normalisation stay opt-in.
 DEFAULT_CATEGORIES = ("typography", "marks", "macron", "tone", "homoglyph", "bold", "italic_spacing")
@@ -61,6 +61,12 @@ _MACRON_PLACES = {
 }
 _MACRON_MAP = str.maketrans({"ā": "aa", "ī": "ii", "ū": "uu", "ē": "ee", "ō": "ou",
                              "Ā": "Aa", "Ī": "Ii", "Ū": "Uu", "Ē": "Ee", "Ō": "Ou"})
+
+
+def _fix_dashes(p: str) -> str:
+    """Dash overuse (see core/dash_cleanup.py): asides become commas, cut-off speech keeps its dash."""
+    from .dash_cleanup import _clean_line
+    return "\n".join(_clean_line(line)[0] for line in p.split("\n"))
 
 
 def _fix_typography(p: str) -> str:
@@ -185,6 +191,8 @@ def apply_safe_fixes(
 
     paras = split_paragraphs(body)
     straight, curly = _chapter_quote_style(paras)
+    from .stutter_cleanup import chapter_names, fix_stutter_paragraph
+    names = chapter_names(body)
     use_curly = curly > straight
     fixers = {
         "typography": _fix_typography,
@@ -197,6 +205,8 @@ def apply_safe_fixes(
         "quotes": _fix_quotes if straight >= curly else (lambda p: p),
         "ejaan": _fix_ejaan,
         "acronym": lambda p: _fix_acronym(p, lang),
+        "dashes": _fix_dashes,
+        "stutter": lambda p: fix_stutter_paragraph(p, names, target_language)[0],
     }
 
     changes: List[Dict[str, Any]] = []

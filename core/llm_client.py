@@ -419,6 +419,19 @@ def request_profile(config: Dict[str, Any], provider: str, model: str) -> Dict[s
             if default:
                 notes.append(f"Reasoning mengikuti bawaan model: {default}.")
 
+    elif provider in ("experiential", "uncensoredllm", "openaicompat"):
+        # The standard OpenAI field; "none" turns reasoning off where the model allows it.
+        effort = config.get("gatewayReasoningEffort") or "default"
+        if effort != "default":
+            extra["reasoning_effort"] = effort
+            if provider == "experiential":
+                notes.append("Level yang tidak didukung model diturunkan ke yang terdekat atau ditolak; penyesuaiannya tercatat di log worker.")
+            elif provider == "uncensoredllm":
+                notes.append("UncensoredLLM tidak mendokumentasikan reasoning_effort: bisa diabaikan. "
+                             "Di sana thinking dipilih lewat varian model (-thinking / -fast).")
+            else:
+                notes.append("Dikirim sebagai reasoning_effort standar OpenAI; server yang tidak mengenalnya bisa mengabaikan atau menolaknya.")
+
     elif provider == "openrouter":
         from .openrouter import request_profile as _or_profile
         prof = _or_profile(model, config)
@@ -789,6 +802,8 @@ class LLMClient:
             else:
                 raise
 
+        self._report_ignored_params(result)
+
         if not stream:
             elapsed = time.time() - t0
             try:
@@ -800,6 +815,25 @@ class LLMClient:
                 self._log(f"[API ←] done in {elapsed:.1f}s")
 
         return result
+
+    def _report_ignored_params(self, result):
+        """Log what a gateway changed or dropped from the request.
+
+        Experiential Labs lowers an unsupported reasoning_effort to the closest level
+        the model takes (or drops a field the route cannot honour) and names it in
+        this header. Its model list does not say which levels each model takes, so
+        this is the only place the substitution becomes visible.
+        """
+        resp = getattr(result, "response", None)
+        headers = getattr(resp, "headers", None)
+        if not headers:
+            return
+        try:
+            ignored = headers.get("x-experiential-ignored-parameters")
+        except Exception:
+            return
+        if ignored:
+            self._log(f"[Params] Gateway menyesuaikan/mengabaikan parameter: {ignored}")
 
     def _complete_zhipuai(self, messages, stream, max_tokens, temperature):
         kwargs = self._sampling(dict(model=self.model, messages=messages, stream=stream), max_tokens, temperature)

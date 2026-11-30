@@ -128,10 +128,12 @@ cd frontend && npm install && npm run build && cd ..
 | DeepSeek | API key(s) | Several keys, one per worker; thinking + reasoning effort |
 | Xiaomi MiMo | API key | Thinking + reasoning effort |
 | OpenRouter | API key | Whole OpenRouter catalog; reasoning, routing and data-policy options per model |
-| Experiential Labs | API key | OpenAI-compatible AI gateway |
-| UncensoredLLM | API key | OpenAI-compatible, abliterated open-weight models |
+| Experiential Labs | API key | OpenAI-compatible AI gateway; reasoning effort (levels per model) |
+| UncensoredLLM | API key | OpenAI-compatible, abliterated open-weight models; thinking is chosen by model variant (`-thinking` / `-fast`) |
 | ChatGPT (plan) | **none** | Sign in with your ChatGPT account — see below |
-| OpenAI Compatible | optional | Any OpenAI-compatible endpoint (Ollama, LM Studio, LocalAI, …) with a custom base URL |
+| OpenAI Compatible | optional | Any OpenAI-compatible endpoint (Ollama, LM Studio, LocalAI, …) with a custom base URL; optional standard `reasoning_effort` |
+
+**Thinking is set per worker.** Thinking on/off and reasoning effort live on each worker card in **Settings → Worker**, next to the model, so two workers on the same provider can differ (say, DeepSeek with and without thinking). Workers created before this move started from the provider-wide values they used to follow.
 
 Each worker card shows exactly which parameters will be sent for the chosen model (*Dikirim*), and why some are left out.
 
@@ -186,6 +188,8 @@ Open a series and click **+ Add Chapter**. Paste raw text, or import a file:
 
 **Image Source** assigns a folder of images to the series, so `Image PlaceHolder: file.jpg` lines in text imports are linked to the real images for preview and export.
 
+If the model drops a placeholder, it is put back where the source has it: the series' worker matches the source lines around the image to the translated paragraphs, and when it is unsure the position is estimated from the share of text before the image. Raw text is stored with LF line endings, so Windows (CRLF) sources line up too.
+
 ### Translating
 
 - **Single chapter** — open it and press **Translate**; output streams live and is saved when done.
@@ -203,6 +207,7 @@ Set per series in **Prompt & Model**:
 |---|---|
 | **Look Up** | Adds the finished text of the last *N* chapters to the prompt, so voice and register carry across chapter boundaries (capped in size). |
 | **Revision Pass** | A second call that revises the draft for prose quality; accepted only when structure checks pass (paragraphs, dialogue, scene markers, placeholders). |
+| **Ekstraksi glosarium** | On by default. When a translation comes back without a usable glossary table, one extra call extracts terms from the raw and the translation; that call never sees the series glossary. Switch it off to take new terms only from the table the translating model wrote (it sees the glossary); chapters without a table then add no terms. |
 | **AutoFix CJK** | Replaces Japanese/Chinese/Korean words left in the output, one occurrence at a time. |
 | **Iteration Lock** | One generation per chapter (default). Turn off to allow continuation passes for very long chapters. |
 | **Glossary pre-filter** | Only glossary entries that occur in the chapter go into the prompt (Settings). |
@@ -242,6 +247,7 @@ The glossary is per series and **non-negotiable** in the prompt: each entry has 
 - **Auto-fix** — mechanical findings (typography, source marks, romanization, bold, italics, quotes, spelling, acronyms) are fixed with **PERBAIKI SEMUA AUTO-FIX**, or per category in **Perbaikan Aman**. Previous versions go to each chapter's history.
 - **Tinjau & perbaiki** opens a chapter with its findings next to the source lines; edit a paragraph, or ask the model for a suggested fix.
 - **Ganti Nama** renames a rendering everywhere it can re-enter the model's context (text, summaries, memory, glossary).
+- **Ilustrasi** finds illustrations far from their source position (for example under the chapter title) or missing from the translation. The series' worker names the paragraphs that translate the source lines just before and after each image, and a second check compares the current spot against the new one. Proposals marked **Pasti** are ticked; **Perlu dicek** ones (part of the scene untranslated, or two answers that disagree) can be nudged a paragraph at a time. Only the placeholder lines move, and each changed chapter is archived to version history first. **Periksa tanpa AI** estimates positions without tokens.
 - Findings are shown in the app language (Indonesian or English).
 
 ### Agent Run (review)
@@ -289,8 +295,8 @@ Open with the gear icon. Settings are split into tabs; the last tab you used is 
 | Tab | Contents |
 |---|---|
 | **Umum / General** | App language, light/dark theme, source and target language lists |
-| **Provider & API** | One card per provider: API key, provider options (thinking, reasoning effort, region, routing, safety filter), and the ChatGPT sign-in. **Test provider aktif** checks the active provider. |
-| **Worker** | Worker cards: provider, model (live list), DeepSeek key, max concurrent jobs, and the parameters that will be sent |
+| **Provider & API** | One card per provider: API key, provider options (region, routing, safety filter), and the ChatGPT sign-in. **Test provider aktif** checks the active provider. |
+| **Worker** | Worker cards: provider, model (live list), thinking and reasoning effort, DeepSeek key, max concurrent jobs, and the parameters that will be sent |
 
 Per-series options (worker, prompt, translation options) live in the series' **Prompt & Model** panel. Prompt templates per profile live in **Prompt Templates**.
 
@@ -367,6 +373,7 @@ lwntl/
 │   ├── reviser.py           # Revision pass with structure checks
 │   ├── cjk_autofix.py       # AutoFix CJK
 │   ├── placeholder.py       # Illustration placeholder preservation
+│   ├── illustration_align.py # Putting dropped / misplaced illustrations where the source has them
 │   ├── image_sync.py        # Image folder ↔ placeholders
 │   ├── term_match.py        # Shared term matching (pre-filter, duplicates, audit, QA)
 │   ├── glossary_guard.py    # Name-part conflict checks

@@ -15,6 +15,8 @@ interface Props {
   model: string
   /** Bump to recompute after settings are saved. */
   revision?: unknown
+  /** The worker's thinking settings, saved or not. */
+  reasoning?: Record<string, string | boolean>
 }
 
 function summarize(extra: Record<string, unknown>): string[] {
@@ -31,17 +33,18 @@ function summarize(extra: Record<string, unknown>): string[] {
   return out
 }
 
-export function RequestParamsPreview({ provider, model, revision }: Props) {
+export function RequestParamsPreview({ provider, model, revision, reasoning }: Props) {
+  const reasoningKey = JSON.stringify(reasoning ?? null)
   const [params, setParams] = useState<RequestParams | null>(null)
 
   useEffect(() => {
     if (!provider || !model) { setParams(null); return }
     let alive = true
     const t = setTimeout(() => {
-      describeRequestParams(provider, model).then(p => { if (alive) setParams(p) }).catch(() => { if (alive) setParams(null) })
+      describeRequestParams(provider, model, reasoning).then(p => { if (alive) setParams(p) }).catch(() => { if (alive) setParams(null) })
     }, 250)
     return () => { alive = false; clearTimeout(t) }
-  }, [provider, model, revision])
+  }, [provider, model, revision, reasoningKey])  // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!params) return null
   const parts = summarize(params.extra)

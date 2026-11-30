@@ -17,11 +17,12 @@ import { useAppStore } from '../store/appStore'
 import { saveConfig, testConfig as testConfigApi } from '../api'
 import { useToast } from '../hooks/useToast'
 import { PROVIDERS } from '../types'
-import type { EffortSetting } from '../types'
 import { ModelPicker } from '../components/ModelPicker'
 import { ChatGPTCard, ChatGPTPlanBadge } from '../components/ChatGPTCard'
 import { resetProviderModels } from '../hooks/useProviderModels'
 import { RequestParamsPreview } from '../components/RequestParamsPreview'
+import { WorkerReasoning, hasReasoningSettings } from '../components/WorkerReasoning'
+import { WorkerInstructions } from '../components/WorkerInstructions'
 import type { AppConfig, WorkerProfile, DeepSeekApiKeyEntry } from '../types'
 import { useI18n, LANGUAGE_OPTIONS, type Language } from '../i18n'
 
@@ -164,6 +165,8 @@ function WorkerSection({ config, onSave }: { config: AppConfig; onSave: (c: AppC
       if (patch.provider) {
         const models = PROVIDERS[patch.provider]?.models || []
         next.model = patch.provider === 'openaicompat' ? '' : (models[0] || '')
+        // Thinking settings belong to a provider; a new provider starts from its defaults.
+        next.reasoning = undefined
       }
       return next
     }))
@@ -259,7 +262,12 @@ function WorkerSection({ config, onSave }: { config: AppConfig; onSave: (c: AppC
                 <ModelPicker provider={worker.provider} value={worker.model} onChange={(id) => updateWorker(worker.id, { model: id })} />
               </div>
 
-              <RequestParamsPreview provider={worker.provider} model={worker.model} revision={config} />
+              <WorkerReasoning worker={worker} config={config} onChange={(reasoning) => updateWorker(worker.id, { reasoning })} />
+              <RequestParamsPreview provider={worker.provider} model={worker.model} revision={config} reasoning={worker.reasoning} />
+              <WorkerInstructions worker={worker}
+                onChange={(promptAddendum) => updateWorker(worker.id, { promptAddendum })}
+                onDashCleanup={(dashCleanup) => updateWorker(worker.id, { dashCleanup })}
+                onStutterCleanup={(stutterCleanup) => updateWorker(worker.id, { stutterCleanup })} />
               {worker.provider === 'chatgpt' && <div className="mt-2"><ChatGPTPlanBadge /></div>}
 
               {worker.provider === 'deepseek' && config.deepseekApiKeys?.length > 1 && (
@@ -450,23 +458,7 @@ function ApiKeysForm({ config, onSave }: { config: AppConfig; onSave: (c: AppCon
   const [deepseekApiKeys, setDeepseekApiKeys] = useState<DeepSeekApiKeyEntry[]>(
     config.deepseekApiKeys?.length ? config.deepseekApiKeys : []
   )
-  const [deepseekThinking, setDeepseekThinking] = useState(config.deepseekThinking ?? false)
-  const [deepseekReasoningEffort, setDeepseekReasoningEffort] = useState<'low' | 'high' | 'max'>(
-    (['low', 'high', 'max'].includes(config.deepseekReasoningEffort) ? config.deepseekReasoningEffort : 'high')
-  )
-  const [zhipuaiThinking, setZhipuaiThinking] = useState(config.zhipuaiThinking ?? true)
-  const [zhipuaiReasoningEffort, setZhipuaiReasoningEffort] = useState<EffortSetting>(config.zhipuaiReasoningEffort ?? 'default')
-  const [mimoThinking, setMimoThinking] = useState(config.mimoThinking ?? true)
-  const [mimoReasoningEffort, setMimoReasoningEffort] = useState<'low' | 'medium' | 'high'>(config.mimoReasoningEffort ?? 'medium')
-  const [xaiReasoningEffort, setXaiReasoningEffort] = useState<AppConfig['xaiReasoningEffort']>(config.xaiReasoningEffort ?? 'high')
-  const [openaiReasoningEffort, setOpenaiReasoningEffort] = useState<EffortSetting>(config.openaiReasoningEffort ?? 'default')
-  const [anthropicEffort, setAnthropicEffort] = useState<EffortSetting>(config.anthropicEffort ?? 'default')
-  const [geminiReasoningEffort, setGeminiReasoningEffort] = useState<EffortSetting>(config.geminiReasoningEffort ?? 'default')
   const [moonshotRegion, setMoonshotRegion] = useState<AppConfig['moonshotRegion']>(config.moonshotRegion ?? 'international')
-  const [moonshotReasoningEffort, setMoonshotReasoningEffort] = useState<EffortSetting>(config.moonshotReasoningEffort ?? 'default')
-  const [moonshotThinking, setMoonshotThinking] = useState(config.moonshotThinking ?? true)
-  const [qwenThinking, setQwenThinking] = useState(config.qwenThinking ?? true)
-  const [openrouterReasoning, setOpenrouterReasoning] = useState<AppConfig['openrouterReasoning']>(config.openrouterReasoning ?? 'default')
   const [openrouterSort, setOpenrouterSort] = useState<AppConfig['openrouterSort']>(config.openrouterSort ?? '')
   const [openrouterDeny, setOpenrouterDeny] = useState(config.openrouterDenyDataCollection ?? false)
   const [geminiSafetyFilter, setGeminiSafetyFilter] = useState(config.geminiSafetyFilter ?? true)
@@ -483,21 +475,7 @@ function ApiKeysForm({ config, onSave }: { config: AppConfig; onSave: (c: AppCon
     updated.openaicompatBaseUrl = baseUrl.trim()
     updated.deepseekApiKeys = deepseekApiKeys
     updated.deepseekApiKey = deepseekApiKeys[0]?.key || keys['deepseekApiKey'] || ''
-    updated.deepseekThinking = deepseekThinking
-    updated.deepseekReasoningEffort = deepseekReasoningEffort
-    updated.zhipuaiThinking = zhipuaiThinking
-    updated.zhipuaiReasoningEffort = zhipuaiReasoningEffort
-    updated.mimoThinking = mimoThinking
-    updated.mimoReasoningEffort = mimoReasoningEffort
-    updated.xaiReasoningEffort = xaiReasoningEffort
-    updated.openaiReasoningEffort = openaiReasoningEffort
-    updated.anthropicEffort = anthropicEffort
-    updated.geminiReasoningEffort = geminiReasoningEffort
     updated.moonshotRegion = moonshotRegion
-    updated.moonshotReasoningEffort = moonshotReasoningEffort
-    updated.moonshotThinking = moonshotThinking
-    updated.qwenThinking = qwenThinking
-    updated.openrouterReasoning = openrouterReasoning
     updated.openrouterSort = openrouterSort
     updated.openrouterDenyDataCollection = openrouterDeny
     updated.geminiSafetyFilter = geminiSafetyFilter
@@ -529,8 +507,8 @@ function ApiKeysForm({ config, onSave }: { config: AppConfig; onSave: (c: AppCon
   return (
     <div className="flex flex-col gap-4">
       <div style={gridStyle(360)}>
-      <ChatGPTCard config={config} onSave={onSave} />
-      {API_KEY_FIELDS.map(({ provider, field, label, hasBaseUrl, hasThinkingToggle }) => {
+      <ChatGPTCard />
+      {API_KEY_FIELDS.map(({ provider, field, label, hasBaseUrl }) => {
         const isActive = provider === config.provider
         const docsUrl = PROVIDERS[provider]?.docsUrl
         const hasKey = !!(keys[field] || '').trim()
@@ -698,52 +676,13 @@ function ApiKeysForm({ config, onSave }: { config: AppConfig; onSave: (c: AppCon
                 <Switch aria-label="Gemini safety filter" checked={geminiSafetyFilter} onCheckedChange={value => { setGeminiSafetyFilter(value); setTestResult(null) }} className="ml-3" />
               </div>
             )}
-            {provider === 'zhipuai' && (
-              <OptionRow title="Reasoning Effort" desc="Mulai GLM-5.2. GLM-5.3 / 5.3-Flash hanya Low/High/Max (Med dan XHigh dipetakan otomatis); GLM-5.2 dan 5.3-FlashX menerima semua level. Default = Max. Tidak dikirim saat thinking Off."
-                value={zhipuaiReasoningEffort} onChange={v => { setZhipuaiReasoningEffort(v as EffortSetting); setTestResult(null) }}
-                options={[['default', 'Default'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['xhigh', 'XHigh'], ['max', 'Max']]} />
-            )}
-            {provider === 'xai' && (
-              <OptionRow title="Reasoning Effort" desc="Grok selalu berpikir. Grok 4.6/4.7 menerima XHigh; 4.5 maksimal High; 4.3 dan 4.20 tidak menerima effort (otomatis tidak dikirim)."
-                value={xaiReasoningEffort} onChange={v => { setXaiReasoningEffort(v as AppConfig['xaiReasoningEffort']); setTestResult(null) }}
-                options={[['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['xhigh', 'XHigh']]} />
-            )}
-            {provider === 'openai' && (
-              <OptionRow title="Reasoning Effort" desc="GPT-6 selalu reasoning dan tidak menerima temperature. None hanya ada di GPT-6 Luna (model lain otomatis ke Low). Default = bawaan model (medium)."
-                value={openaiReasoningEffort} onChange={v => { setOpenaiReasoningEffort(v as EffortSetting); setTestResult(null) }}
-                options={[['default', 'Default'], ['none', 'None'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['xhigh', 'XHigh'], ['max', 'Max']]} />
-            )}
-            {provider === 'anthropic' && (
-              <OptionRow title="Effort" desc="Claude 5.x berpikir adaptif dan menolak temperature: effort mengatur kedalaman sekaligus biaya. Default = medium (Opus/Haiku 5.5) atau high (Sonnet 5.5, Fable 5.1)."
-                value={anthropicEffort} onChange={v => { setAnthropicEffort(v as EffortSetting); setTestResult(null) }}
-                options={[['default', 'Default'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['xhigh', 'XHigh'], ['max', 'Max']]} />
-            )}
-            {provider === 'gemini' && (
-              <OptionRow title="Thinking Level" desc="Gemini 3 tidak bisa mematikan thinking; Low/Med/High mengatur kedalamannya. Default = bawaan model."
-                value={geminiReasoningEffort} onChange={v => { setGeminiReasoningEffort(v as EffortSetting); setTestResult(null) }}
-                options={[['default', 'Default'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High']]} />
-            )}
-            {provider === 'qwen' && (
-              <ToggleRow title="Thinking" desc="Qwen 3.7/3.8 berpikir secara default. Off = jawab langsung (lebih cepat dan murah)."
-                on={qwenThinking} onToggle={() => { setQwenThinking(v => !v); setTestResult(null) }} />
-            )}
             {provider === 'moonshot' && (
-              <>
-                <OptionRow title="Region" desc="Key dari platform internasional (platform.kimi.ai) atau China (platform.moonshot.cn): tidak bisa dipertukarkan."
-                  value={moonshotRegion} onChange={v => { setMoonshotRegion(v as AppConfig['moonshotRegion']); setTestResult(null) }}
-                  options={[['international', 'Intl'], ['china', 'China']]} />
-                <OptionRow title="Effort (Kimi K3)" desc="Temperature Kimi dikunci 1.0 oleh provider (tidak dikirim). Default = Max."
-                  value={moonshotReasoningEffort} onChange={v => { setMoonshotReasoningEffort(v as EffortSetting); setTestResult(null) }}
-                  options={[['default', 'Default'], ['low', 'Low'], ['high', 'High'], ['max', 'Max']]} />
-                <ToggleRow title="Thinking (Kimi K2.6)" desc="K2.6 bisa menjawab tanpa berpikir. K2.7 Code selalu berpikir."
-                  on={moonshotThinking} onToggle={() => { setMoonshotThinking(v => !v); setTestResult(null) }} />
-              </>
+              <OptionRow title="Region" desc="Key dari platform internasional (platform.kimi.ai) atau China (platform.moonshot.cn): tidak bisa dipertukarkan."
+                value={moonshotRegion} onChange={v => { setMoonshotRegion(v as AppConfig['moonshotRegion']); setTestResult(null) }}
+                options={[['international', 'Intl'], ['china', 'China']]} />
             )}
             {provider === 'openrouter' && (
               <>
-                <OptionRow title="Reasoning" desc="Diterjemahkan per model dari katalog OpenRouter: level yang tidak ada dipetakan ke yang terdekat, model berbasis anggaran (Qwen) diberi token budget, dan Off diabaikan bila reasoning wajib. Lihat baris 'Dikirim' di tiap worker."
-                  value={openrouterReasoning} onChange={v => { setOpenrouterReasoning(v as AppConfig['openrouterReasoning']); setTestResult(null) }}
-                  options={[['default', 'Default'], ['off', 'Off'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['xhigh', 'XHigh'], ['max', 'Max']]} />
                 <OptionRow title="Routing" desc="Satu model bisa dilayani beberapa penyedia. Default = OpenRouter menyeimbangkan harga & uptime."
                   value={openrouterSort} onChange={v => { setOpenrouterSort(v as AppConfig['openrouterSort']); setTestResult(null) }}
                   options={[['', 'Default'], ['price', 'Murah'], ['throughput', 'Cepat'], ['latency', 'Latensi']]} />
@@ -751,107 +690,11 @@ function ApiKeysForm({ config, onSave }: { config: AppConfig; onSave: (c: AppCon
                   on={openrouterDeny} onToggle={() => { setOpenrouterDeny(v => !v); setTestResult(null) }} />
               </>
             )}
-            {hasThinkingToggle && (() => {
-              const isZhipuai = provider === 'zhipuai'
-              const isDeepseek = provider === 'deepseek'
-              const isMimo = provider === 'mimo'
-              const thinkingOn = isZhipuai ? zhipuaiThinking : isDeepseek ? deepseekThinking : mimoThinking
-              const hasEffort = (isDeepseek || isMimo) && thinkingOn
-              const currentEffort = isDeepseek ? deepseekReasoningEffort : mimoReasoningEffort
-              const thinkingDesc = isZhipuai
-                ? t.settings.zhipuaiThinkingDesc
-                : isDeepseek
-                  ? t.settings.deepseekThinkingDesc
-                  : t.settings.mimoThinkingDesc
-              const effortDesc = isDeepseek ? t.settings.deepseekReasoningEffortDesc : t.settings.mimoReasoningEffortDesc
-              const toggle = () => {
-                if (isZhipuai) setZhipuaiThinking(v => !v)
-                else if (isDeepseek) setDeepseekThinking(v => !v)
-                else if (isMimo) setMimoThinking(v => !v)
-                setTestResult(null)
-              }
-              const setEffort = (v: string) => {
-                if (isDeepseek) setDeepseekReasoningEffort(v as 'low' | 'high' | 'max')
-                else if (isMimo) setMimoReasoningEffort(v as 'low' | 'medium' | 'high')
-                setTestResult(null)
-              }
-              const EFFORT_OPTIONS = isDeepseek
-                ? [
-                    { value: 'low',  label: 'Low',  color: 'var(--fg-green,#28E272)' },
-                    { value: 'high', label: 'High', color: 'var(--fg-yellow,#FFD600)' },
-                    { value: 'max',  label: 'Max',  color: 'var(--fg-red,#FF3C3C)' },
-                  ]
-                : [
-                    { value: 'low',    label: 'Low',  color: 'var(--fg-green,#28E272)' },
-                    { value: 'medium', label: 'Med',  color: 'var(--fg-yellow,#FFD600)' },
-                    { value: 'high',   label: 'High', color: 'var(--fg-red,#FF3C3C)' },
-                  ]
-              return (
-                <>
-                  <div className="mt-2 flex items-center justify-between px-3 py-2" style={{ borderRadius: 'var(--radius)',  border: '1px solid var(--color-border)', backgroundColor: 'var(--color-surface-2)' }}>
-                    <div>
-                      <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text)', textTransform: 'none', letterSpacing: '0.4px' }}>
-                        {t.settings.deepseekThinking}
-                      </span>
-                      <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-                        {thinkingDesc}
-                      </p>
-                    </div>
-                    <Button variant="ghost"
-                      onClick={toggle}
-                      style={{ borderRadius: 'var(--radius)',
-                        flexShrink: 0,
-                        padding: '4px 12px',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        border: '1px solid var(--color-border)',
-                        backgroundColor: thinkingOn ? 'var(--bg-cyan,#00F7FF)' : 'var(--color-surface)',
-                        color: thinkingOn ? 'var(--on-accent,#111)' : 'var(--color-text-muted)',
-                        cursor: 'pointer',
-                        textTransform: 'none',
-                        letterSpacing: '0.4px',
-                      }}
-                    >
-                      {thinkingOn ? 'On' : 'Off'}
-                    </Button>
-                  </div>
-                  {hasEffort && (
-                    <div className="mt-1 flex items-center justify-between px-3 py-2" style={{ borderRadius: 'var(--radius)',  border: '1px solid var(--color-border)', borderTop: 'none', backgroundColor: 'var(--color-surface-2)' }}>
-                      <div>
-                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text)', textTransform: 'none', letterSpacing: '0.4px' }}>
-                          {t.settings.deepseekReasoningEffort}
-                        </span>
-                        <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-                          {effortDesc}
-                        </p>
-                      </div>
-                      <div className="flex gap-1 flex-wrap justify-end" style={{ marginLeft: '12px' }}>
-                        {EFFORT_OPTIONS.map(opt => (
-                          <Button variant="ghost"
-                            key={opt.value}
-                            onClick={() => setEffort(opt.value)}
-                            style={{ borderRadius: 'var(--radius)',
-                              padding: '4px 10px',
-                              fontSize: '12px',
-                              fontWeight: 600,
-                              border: '1px solid var(--color-border)',
-                              backgroundColor: currentEffort === opt.value ? opt.color.replace('--fg-', '--bg-') : 'var(--color-surface)',
-                              color: currentEffort === opt.value ? opt.color : 'var(--color-text-muted)',
-                              borderColor: currentEffort === opt.value ? opt.color : 'var(--color-border)',
-                              cursor: 'pointer',
-                              textTransform: 'none',
-                              letterSpacing: '0.4px',
-                            }}
-                          >
-                            {opt.label}
-                          </Button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </>
-              )
-            })()}
+            {hasReasoningSettings(provider) && (
+              <p style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '6px' }}>
+                Thinking dan effort diatur per worker di tab <strong>Worker</strong>, jadi dua worker dengan provider yang sama bisa berbeda.
+              </p>
+            )}
           </div>
         )
       })}

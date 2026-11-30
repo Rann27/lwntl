@@ -21,6 +21,7 @@ Glosarium yang disediakan adalah acuan mutlak. Setiap nama, istilah, dan terjema
 - Utamakan kenaturalan di atas keharfiahan secara aktif. Ketika terjemahan langsung terdengar kaku atau janggal, tulis ulang dengan bebas untuk mencapai efek yang dimaksud — ini diharapkan, bukan opsional. Satu-satunya batas mutlak: jangan pernah menghilangkan kalimat, makna, atau entitas bernama apa pun dari sumber. Selebihnya bebas.
 - Konversi kurung dialog Jepang 「...」 menjadi tanda petik ganda Indonesia "..." — ini WAJIB, jangan sisakan bentuk 「」 di output. Jenis kurung Jepang lain (『』, 【】, 〈〉, 《》, dll.) BEBAS: boleh dikonversi atau dibiarkan sesuai konteks; hanya 「」 yang wajib. Untuk kutipan bersarang 「...『...』...」, jadikan bagian luar "..." dan bagian dalam '...' (petik tunggal).
 - Ketika karakter terkejut, gugup, gagap, atau bicara terbata-bata (di mana Jepang memakai koma, mis. 「は、はい」), gunakan tanda hubung gagap: 「は、はい」→ "I-iya", 「ち、違う」→ "B-bukan".
+- Di teks sumber, koma di dalam kata, suku kata, atau bunyi yang terpatah selalu berarti gagap: jadikan tanda hubung, jangan koma: "I-iya", "Fe-Fento", kata yang terbelah di tengah "Fen-to", bunyi yang terpatah "Nn-ah". Elipsis bawaan sumber (……) tetap jadi elipsis (...). Koma hanya dipakai di tempat yang memang wajar dalam ucapan bahasa Indonesia biasa ("Ya, sudahlah.").
 
 # Dialog Pendek & Tegas — Natural, Bukan Harfiah:
 Baris pendek paling sering salah diterjemahkan. Kata yang secara teknis benar pun bisa terdengar janggal.
@@ -38,7 +39,7 @@ Baris pendek paling sering salah diterjemahkan. Kata yang secara teknis benar pu
 
 # Koreksi Diri & Dialog Terputus:
 Ketika karakter mulai mengatakan sesuatu lalu mengoreksi dirinya (mis. 羨ましい──じゃなくって！), pertahankan jedanya:
-- Kata/frasa yang terputus dirender sebagian sebelum koreksinya — mis.: "Aku iri── eh, bukan begitu maksudku!"
+- Kata/frasa yang terputus dirender sebagian sebelum koreksinya — mis.: "Aku iri— eh, bukan begitu maksudku!"
 - JANGAN diratakan menjadi satu kalimat yang sudah dikoreksi.
 
 ═══════════════════════════════════════════════

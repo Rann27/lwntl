@@ -42,13 +42,8 @@ class WorkerManager:
         return None
 
     def _build_worker_config(self, worker: Dict[str, Any]) -> Dict[str, Any]:
-        config = get_config()
-        result = {**config}
-        result["provider"] = worker.get("provider") or config.get("provider")
-        result["model"] = worker.get("model") or config.get("model")
-        result["workerLabel"] = worker.get("label", "")
-        if worker.get("deepseekApiKeyId"):
-            result["deepseekApiKeyId"] = worker["deepseekApiKeyId"]
+        from .storage.config import worker_config
+        result = worker_config(get_config(), worker)
         result["logCallback"] = lambda line, wid=worker.get("id", "unknown"): self.log(wid, line, already_prefixed=True)
         return result
 
@@ -193,6 +188,9 @@ class WorkerManager:
             log_callback=lambda line, wid=job["workerId"], sid=series_id: self.log(wid, line, already_prefixed=True, series_id=sid),
         )
         translator._glossary_pre_filter = get_config().get("glossaryPreFilter", True)
+        translator._worker_addendum = (worker.get("promptAddendum") or "").strip()
+        translator._dash_cleanup = bool(worker.get("dashCleanup"))
+        translator._stutter_cleanup = bool(worker.get("stutterCleanup"))
         job["translator"] = translator
         self.log(job["workerId"], f"Starting single translation: series={series_id} chapter={chapter_id}", series_id=series_id)
 
@@ -225,6 +223,9 @@ class WorkerManager:
             log_callback=lambda line, wid=job["workerId"], sid=series_id: self.log(wid, line, already_prefixed=True, series_id=sid),
         )
         translator._glossary_pre_filter = get_config().get("glossaryPreFilter", True)
+        translator._worker_addendum = (worker.get("promptAddendum") or "").strip()
+        translator._dash_cleanup = bool(worker.get("dashCleanup"))
+        translator._stutter_cleanup = bool(worker.get("stutterCleanup"))
         job["translator"] = translator
         self.log(job["workerId"], f"Starting batch translation: series={series_id} total={len(chapter_ids)}", series_id=series_id)
 
@@ -270,6 +271,9 @@ class WorkerManager:
             log_callback=lambda line, wid=job["workerId"], sid=series_id: self.log(wid, line, already_prefixed=True, series_id=sid),
         )
         translator._glossary_pre_filter = get_config().get("glossaryPreFilter", True)
+        translator._worker_addendum = (worker.get("promptAddendum") or "").strip()
+        translator._dash_cleanup = bool(worker.get("dashCleanup"))
+        translator._stutter_cleanup = bool(worker.get("stutterCleanup"))
         job["translator"] = translator
         self.log(job["workerId"], f"Starting agent run: series={series_id}", series_id=series_id)
 

@@ -22,6 +22,7 @@ Glosarium yang disediakan adalah acuan mutlak. Setiap nama, istilah, dan terjema
 - Terjemahkan chengyu (idiom empat karakter) berdasarkan makna dan efeknya, jangan pernah kata per kata.
 - Konversikan semua tanda baca lebar penuh (。，、！？：；“”‘’「」『』《》) ke tanda baca Indonesia standar. Judul buku dalam 《》 jadi miring.
 - Ketika karakter terkejut, gugup, gagap, atau bicara terbata-bata (China mengulang suku kata dengan koma: 我、我; 不、不要), gunakan tanda hubung gagap: 我、我不知道 → "A-aku nggak tahu", 不、不要 → "Ja-jangan".
+- Di teks sumber, koma di dalam kata, suku kata, atau bunyi yang terpatah selalu berarti gagap: jadikan tanda hubung, jangan koma: "I-iya", "Fe-Fento", kata yang terbelah di tengah "Fen-to", bunyi yang terpatah "Nn-ah". Elipsis bawaan sumber (……) tetap jadi elipsis (...). Koma hanya dipakai di tempat yang memang wajar dalam ucapan bahasa Indonesia biasa ("Ya, sudahlah.").
 
 # Dialog Pendek & Tegas — Natural, Bukan Harfiah:
 Baris pendek paling sering salah diterjemahkan. Kata yang secara teknis benar pun bisa terdengar janggal.
@@ -40,7 +41,7 @@ Baris pendek paling sering salah diterjemahkan. Kata yang secara teknis benar pu
 
 # Koreksi Diri & Dialog Terputus:
 Ketika karakter mulai mengatakan sesuatu lalu mengoreksi dirinya (mis. 我好羡慕──才不是！), pertahankan jedanya:
-- Render penggalan yang terputus sebelum koreksinya — mis.: "Aku iri banget── eh, bukan begitu!"
+- Render penggalan yang terputus sebelum koreksinya — mis.: "Aku iri banget— eh, bukan begitu!"
 - JANGAN diratakan menjadi satu kalimat yang sudah dikoreksi.
 
 ═══════════════════════════════════════════════

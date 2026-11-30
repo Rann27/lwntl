@@ -46,6 +46,12 @@ def _is_blocked_finish(reason: str) -> bool:
     return any(m in r for m in _BLOCKED_FINISH_MARKERS)
 
 
+def _is_length_finish(reason: str) -> bool:
+    """The output stopped at the token cap ("length", "max_tokens", "max_output_tokens")."""
+    r = (reason or "").strip().lower()
+    return r == "length" or "max_tokens" in r or "max_output" in r
+
+
 def _latin_source_ratio(entries: List[Dict[str, Any]]) -> float:
     """Fraction of entries whose sourceTerm contains no CJK character."""
     if not entries:
@@ -131,6 +137,12 @@ class Translator:
         self._batch_total = 0
         self._batch_completed = 0
         self._glossary_pre_filter = True
+        # Instructions for this worker's model only (Settings → Worker), sent with the chapter.
+        self._worker_addendum = ""
+        # Rewrite dash overuse in the finished translation (Settings → Worker).
+        self._dash_cleanup = False
+        # Turn copied source commas in stammers ("Fe, Fento") into hyphens (Settings → Worker).
+        self._stutter_cleanup = False
         # Text streamed so far in the current iteration — lets the error handler
         # rescue a partial translation when the provider drops the connection.
         self._partial_text = ""
@@ -443,6 +455,12 @@ class Translator:
                 system_prompt = build_system_prompt(series, raw_content=raw_content, pre_filter=self._glossary_pre_filter)
                 user_prompt = build_user_prompt(wrap_placeholders(raw_content), chapter, series.get("targetLanguage", "Indonesian"))
             
+            if self._worker_addendum:
+                # Placed right before the chapter: rules here were followed in testing,
+                # the same rules at the end of the long system prompt were not.
+                user_prompt = ("WORKER-SPECIFIC RULES (they take priority over habits from the source text):\n"
+                               + self._worker_addendum + "\n\n" + user_prompt)
+
             # Smart iteration - translate in chunks if needed
             full_translation = ""
             remaining_content = raw_content
@@ -546,6 +564,32 @@ class Translator:
                 self._send_status("cancelled")
                 return
 
+            # The output stopped at max_tokens before the chapter (and its glossary table)
+            # was finished. Reasoning models spend part of that budget thinking, so a long
+            # think can cut the translation short. Keep what was written, but do not let a
+            # cut-off chapter pass as done.
+            if _is_length_finish(self._last_finish_reason) and full_translation.strip():
+                update_chapter_translation(series_id, chapter_id, full_translation)
+                msg = (f"Output terpotong: batas output {self.client.max_tokens} token tercapai sebelum bab selesai "
+                       f"(finish_reason={self._last_finish_reason}). Model reasoning ikut memakai jatah ini untuk berpikir: "
+                       "turunkan reasoning effort, naikkan Max tokens, atau matikan Iteration Lock agar dilanjutkan otomatis. "
+                       "Teks yang sudah jadi tetap disimpan.")
+                self._log(f"[Translator] {msg}")
+                update_chapter_status(series_id, chapter_id, "error")
+                self._send_error(msg)
+                return
+
+            if self._dash_cleanup and full_translation.strip():
+                from .dash_cleanup import clean_dashes
+                full_translation, n_dash = clean_dashes(full_translation)
+                if n_dash:
+                    self._log(f"[Dash] Dirapikan: {n_dash} dash diganti tanda baca biasa")
+            if self._stutter_cleanup and full_translation.strip():
+                from .stutter_cleanup import clean_stutter
+                full_translation, n_st = clean_stutter(full_translation, series.get("targetLanguage", "Indonesian"))
+                if n_st:
+                    self._log(f"[Gagap] Dirapikan: {n_st} koma gagap diganti tanda hubung")
+
             # Final safety: strip any completion marker that survived (e.g. sync fallback path).
             for _m in ("<LWNTL_DONE/>", "[DONE]", "[SELESAI]", "[END]", "[DONE"):
                 if _m in full_translation:
@@ -555,9 +599,10 @@ class Translator:
             # Option A clean-up: strip LWNTL_PRESERVE tags the AI may have kept verbatim.
             # Option B guard: reinsert any placeholder the AI dropped entirely.
             full_translation = unwrap_placeholders(full_translation)
-            full_translation, n_reinserted = reinsert_missing_placeholders(full_translation, raw_content)
+            full_translation, n_reinserted = reinsert_missing_placeholders(
+                full_translation, raw_content, client=self.client, log=self._log)
             if n_reinserted > 0:
-                self._log(f"[Placeholder] Reinserted {n_reinserted} missing placeholder(s) at approximate positions")
+                self._log(f"[Placeholder] {n_reinserted} placeholder yang hilang dikembalikan ke posisinya")
 
             # Do not continue with summary/extraction if main translation is empty
             # or suspiciously short compared to raw content (thinking-mode models
@@ -680,7 +725,16 @@ class Translator:
                     and _latin_source_ratio(parsed_entries) > _MAX_LATIN_SOURCE_RATIO
                 )
 
-                if not parsed_entries:
+                # Settings -> series: the separate extraction call can be switched off.
+                # It sees only the raw and the translation, never the series glossary,
+                # so its renderings can drift from the locked ones.
+                extraction_call = series.get("glossaryExtraction", True)
+                if not parsed_entries and not extraction_call:
+                    self._log("[Glossary] No table in the translation; extraction call is off for this series")
+                elif needs_reextract and not extraction_call:
+                    self._log("[Glossary] Table source terms are not in the source script; "
+                              "extraction call is off, keeping the table as is")
+                elif not parsed_entries:
                     self._log("[Glossary] No table found in translation - falling back to LLM extraction...")
                     glossary_updates = extract_glossary_terms(
                         self.client, raw_content, full_translation, series.get("targetLanguage", "")
@@ -701,7 +755,9 @@ class Translator:
                     recovered = extract_glossary_terms(
                         self.client, raw_content, full_translation
                     )
-                    rec_entries = recovered.get("entries") or []
+                    rec_entries = _verify_extracted(recovered.get("entries") or [], series.get("glossary") or [],
+                                                    strip_glossary_table(full_translation))
+                    recovered["entries"] = rec_entries
                     # Keep the re-extraction only if it actually improved things.
                     if rec_entries and _latin_source_ratio(rec_entries) < _latin_source_ratio(parsed_entries):
                         glossary_updates = recovered
@@ -797,6 +853,9 @@ class Translator:
         t0 = time.time()
         first_token_at = None
         thinking_chars = 0
+        # Per call: a "length" stop in an earlier iteration must not mark a later,
+        # complete one as cut off.
+        self._last_finish_reason = ""
         # Completion markers — when any appear in the output, stop streaming immediately.
         # Primary: <LWNTL_DONE/> — XML tag is harder to mangle than bracket markers.
         # Legacy fallbacks kept for backward compatibility with in-progress chapters.

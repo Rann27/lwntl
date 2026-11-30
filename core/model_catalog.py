@@ -106,6 +106,9 @@ def _fetch_openai_style(base_url: str, api_key: str, headers: Optional[Dict[str,
             contextLength=_first(it, "context_length", "context_window", "max_model_len", "max_input_tokens"),
             maxOutput=_first(it, "max_output_tokens", "max_completion_tokens", "max_tokens"),
             description=it.get("description"),
+            # Gateways such as Experiential Labs publish the efforts each model takes.
+            reasoningLevels=it.get("supported_reasoning_efforts"),
+            defaultReasoning=it.get("reasoning_effort"),
         ))
     return out
 

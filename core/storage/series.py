@@ -51,6 +51,7 @@ def _normalize_series(series: Dict[str, Any]) -> Dict[str, Any]:
     series.setdefault("autoFixCjk", False)
     series.setdefault("imageFolder", "")
     series.setdefault("revisionPass", False)
+    series.setdefault("glossaryExtraction", True)
     series.setdefault("lookupEnabled", False)
     series.setdefault("lookupChapters", 1)
     series.setdefault("systemPromptPreset", "")
@@ -130,6 +131,7 @@ def create_series(title: str, language: str, target_language: str = "Indonesian"
         "autoFixCjk": False,
         "imageFolder": "",
         "revisionPass": False,
+        "glossaryExtraction": True,
         "lookupEnabled": False,
         "lookupChapters": 1,
         "systemPrompt": "",
@@ -182,7 +184,7 @@ def update_series(series_id: str, title: str, language: str,
                   worker_id: str = None, iteration_lock: bool = None,
                   auto_fix_cjk: bool = None, image_folder: str = None,
                   revision_pass: bool = None, lookup_enabled: bool = None,
-                  lookup_chapters: int = None, system_prompt_preset: str = None) -> Dict[str, Any]:
+                  lookup_chapters: int = None, system_prompt_preset: str = None, glossary_extraction: bool = None) -> Dict[str, Any]:
     """
     Update a series
     
@@ -223,6 +225,8 @@ def update_series(series_id: str, title: str, language: str,
         series["lookupChapters"] = max(0, min(int(lookup_chapters), 10))
     if system_prompt_preset is not None:
         series["systemPromptPreset"] = system_prompt_preset
+    if glossary_extraction is not None:
+        series["glossaryExtraction"] = glossary_extraction
     series["updatedAt"] = datetime.utcnow().isoformat() + 'Z'
     
     # Write updated series.json

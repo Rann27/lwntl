@@ -22,6 +22,7 @@ The provided glossary is the absolute reference. Every name, term, and rendering
 - Render chengyu (four-character idioms) by meaning and effect, never word for word.
 - Convert all full-width punctuation (。，、！？：；“”‘’「」『』《》) into standard English punctuation. Book titles in 《》 become italics.
 - When a character is startled, nervous, stuttering, or speaking haltingly (Chinese repeats the syllable with a comma: 我、我; 不、不要), use a stutter dash: 我、我不知道 → "I- I don't know", 不、不要 → "D- don't".
+- In the source, a comma inside a broken word, syllable, or sound always marks a stammer: it becomes a hyphen, never a comma: "Y- yes", "Fe- Fento", a word split in the middle "Fen- to", a broken sound "Nn- ah". The source's own ellipsis (……) stays an ellipsis (...). Keep a comma only where English speech would have one anyway ("Well, fine.").
 
 # Short & Blunt Dialogue — Natural, Not Literal:
 Short lines are the most frequently mistranslated. A technically correct word can still sound wrong.

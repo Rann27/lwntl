@@ -173,11 +173,19 @@ class API:
         except Exception as e:
             return {"error": True, "message": str(e)}
 
-    def describe_request_params(self, provider: str, model: str):
-        """What LWNTL will actually send for this provider + model, with the reasons."""
+    def describe_request_params(self, provider: str, model: str, reasoning=None):
+        """What LWNTL will actually send for this provider + model, with the reasons.
+
+        `reasoning` is a worker's (possibly unsaved) thinking settings; only the
+        keys that belong to this provider are applied.
+        """
         try:
             from core.llm_client import request_profile
-            prof = request_profile(self._get_config(), provider, model)
+            from core.storage.config import REASONING_KEYS
+            config = dict(self._get_config())
+            if isinstance(reasoning, dict):
+                config.update({k: v for k, v in reasoning.items() if k in REASONING_KEYS.get(provider, ())})
+            prof = request_profile(config, provider, model)
             body = dict(prof["extra_body"] or {})
             body.pop("google", None)  # safety settings are shown by their own toggle
             return {"temperature": prof["temperature"], "maxTokensKey": prof["max_tokens_key"],
@@ -256,7 +264,8 @@ class API:
                       target_language: str = None, system_prompt: str = None,
                       worker_id: str = None, iteration_lock=None, auto_fix_cjk=None,
                       image_folder=None, revision_pass=None,
-                      lookup_enabled=None, lookup_chapters=None, system_prompt_preset=None):
+                      lookup_enabled=None, lookup_chapters=None, system_prompt_preset=None,
+                      glossary_extraction=None):
         """Update a series"""
         try:
             lock = bool(iteration_lock) if iteration_lock is not None else None
@@ -266,9 +275,10 @@ class API:
             lookup_on = bool(lookup_enabled) if lookup_enabled is not None else None
             lookup_n = int(lookup_chapters) if lookup_chapters is not None else None
             preset = str(system_prompt_preset) if system_prompt_preset is not None else None
+            extraction = bool(glossary_extraction) if glossary_extraction is not None else None
             return update_series_db(series_id, title, language, target_language, system_prompt,
                                     worker_id, lock, autofix, folder, revision,
-                                    lookup_on, lookup_n, preset)
+                                    lookup_on, lookup_n, preset, extraction)
         except Exception as e:
             return {"error": True, "message": str(e)}
     
@@ -745,6 +755,36 @@ class API:
         except Exception as e:
             return {"error": True, "message": str(e)}
 
+    def illustration_preview(self, series_id: str, use_ai: bool = True):
+        """Find illustrations far from their source position and propose a new spot (nothing is saved)."""
+        try:
+            from core.illustration_align import repair_preview
+            series = get_series(series_id) or {}
+            factory, label = None, ""
+            if use_ai:
+                workers = self._get_config().get("workers", [])
+                worker = next((w for w in workers if w.get("id") == series.get("workerId")), None) or (workers[0] if workers else None)
+                if not worker:
+                    return {"error": True, "message": "Belum ada worker. Tambahkan worker di Settings."}
+                cfg = self._worker_manager._build_worker_config(worker)
+                factory, label = (lambda: LLMClient(cfg)), worker.get("label", "")
+            result = repair_preview(series_id, factory, log=print)
+            result["worker"] = label
+            return result
+        except Exception as e:
+            return {"error": True, "message": str(e)}
+
+    def illustration_apply(self, series_id: str, items):
+        """Move the chosen illustrations; changed chapters are archived to version history first."""
+        try:
+            if self._worker_manager.is_series_running(series_id):
+                return {"error": True, "message": "Series ini sedang diproses — tunggu sampai selesai."}
+            from core.illustration_align import repair_apply
+            moves = json.loads(items) if isinstance(items, str) else list(items or [])
+            return repair_apply(series_id, moves)
+        except Exception as e:
+            return {"error": True, "message": str(e)}
+
     def get_worker_statuses(self):
         """Get worker profiles with runtime and assignment status."""
         try:
@@ -881,12 +921,8 @@ class API:
                 target_worker = workers[0]
 
             if target_worker:
-                worker_config = {**config}
-                worker_config["provider"] = target_worker.get("provider") or config.get("provider")
-                worker_config["model"] = target_worker.get("model") or config.get("model")
-                if target_worker.get("deepseekApiKeyId"):
-                    worker_config["deepseekApiKeyId"] = target_worker["deepseekApiKeyId"]
-                client = LLMClient(worker_config)
+                from core.storage.config import worker_config
+                client = LLMClient(worker_config(config, target_worker))
             else:
                 client = self._get_llm_client()
 
@@ -910,10 +946,8 @@ class API:
                 target_worker = workers[0]
 
             if target_worker:
-                worker_config = {**config}
-                worker_config["provider"] = target_worker.get("provider") or config.get("provider")
-                worker_config["model"] = target_worker.get("model") or config.get("model")
-                client = LLMClient(worker_config)
+                from core.storage.config import worker_config
+                client = LLMClient(worker_config(config, target_worker))
             else:
                 client = self._get_llm_client()
 

@@ -50,7 +50,7 @@ class _ChapterState:
         self.id = chapter["id"]
         self.number = str(chapter.get("chapterNumber", "?"))
         self.title = chapter.get("title", "")
-        self.raw = chapter.get("rawContent", "") or ""
+        self.raw = (chapter.get("rawContent", "") or "").replace("\r\n", "\n")
         self.raw_lines = self.raw.split("\n")
         self.table_entries = (chapter.get("glossaryUpdates") or {}).get("entries") or []
         full = chapter.get("translatedContent", "") or ""

@@ -19,6 +19,21 @@ from .llm_client import LLMClient
 from .prompt_builder import build_extraction_prompt
 
 
+def _opens_trailing_table(after: List[str]) -> bool:
+    """Lines after a '---': a table starts within a heading's reach and little text follows it."""
+    rest = [l.strip() for l in after if l.strip()]
+    k = 0
+    while k < len(rest) and k < 2 and not rest[k].startswith('|'):
+        k += 1  # "**Glossary Update**", "## Glossary"
+    if k >= len(rest) or not rest[k].startswith('|'):
+        return False
+    # A short note or a completion marker among / after the rows is fine.
+    return sum(1 for l in rest[k:] if not l.startswith('|')) <= 3
+
+
+_END_MARKER = re.compile(r'^(?:\[DONE\]?|\[SELESAI\]|\[END\]|<LWNTL_DONE/>)$', re.IGNORECASE)
+
+
 def strip_glossary_table(content: str) -> str:
     """
     Remove the trailing glossary table (and its optional '---' separator +
@@ -31,28 +46,50 @@ def strip_glossary_table(content: str) -> str:
     """
     if not content:
         return content
+    out = _strip_once(content)
+    # A model that wrote the table twice ("| - | - | No new terms" below the real
+    # one) leaves a second glossary table behind; only a glossary-looking table is
+    # taken, so a status window that ends the chapter stays.
+    for _ in range(2):
+        if out == content or not _GLOSSARY_HEADER.search(out[-6000:]):
+            break
+        nxt = _strip_once(out)
+        if nxt == out:
+            break
+        out = nxt
+    return out
 
+
+_GLOSSARY_HEADER = re.compile(r'^\|\s*(?:source term|istilah sumber|source|istilah)\s*\|', re.IGNORECASE | re.MULTILINE)
+
+
+def _strip_once(content: str) -> str:
     lines = content.split('\n')
 
-    # Strategy 1 — last '---' before a table
+    # Strategy 1 — a '---' that opens the trailing table. A scene break further up
+    # does not count just because a table appears somewhere below it: the table
+    # has to follow the rule (past blank lines and a heading) and run to the end.
     for i in range(len(lines) - 1, -1, -1):
-        if re.match(r'^-{3,}\s*$', lines[i].strip()):
-            after = lines[i + 1:]
-            if any(l.strip().startswith('|') and l.strip().endswith('|') for l in after):
-                return '\n'.join(lines[:i]).rstrip()
+        if re.match(r'^-{3,}\s*$', lines[i].strip()) and _opens_trailing_table(lines[i + 1:]):
+            return '\n'.join(lines[:i]).rstrip()
 
-    # Strategy 2 — last table block at the end of the content
+    # Strategy 2 — last table block at the end of the content (a completion
+    # marker after it and blank lines between rows are tolerated)
     end = len(lines) - 1
-    while end >= 0 and not lines[end].strip():
+    while end >= 0 and (not lines[end].strip() or _END_MARKER.match(lines[end].strip())):
         end -= 1
 
     if end >= 0:
         s = lines[end].strip()
-        if s.startswith('|') and s.endswith('|'):
+        # The last row may be cut off mid-way ("| " when the output stopped inside
+        # the table), so the final line only has to open like a row.
+        if s.startswith('|'):
             start = end
             while start > 0:
                 prev = lines[start - 1].strip()
                 if prev.startswith('|') and prev.endswith('|'):
+                    start -= 1
+                elif not prev and start > 1 and lines[start - 2].strip().startswith('|'):
                     start -= 1
                 else:
                     break

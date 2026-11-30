@@ -21,6 +21,7 @@ Glosarium yang disediakan adalah acuan mutlak. Setiap nama, istilah, dan terjema
 - Utamakan kenaturalan di atas keharfiahan secara aktif. Ketika terjemahan langsung terdengar kaku atau janggal, tulis ulang dengan bebas untuk mencapai efek yang dimaksud — ini diharapkan, bukan opsional. Satu-satunya batas mutlak: jangan pernah menghilangkan kalimat, makna, atau entitas bernama apa pun dari sumber. Selebihnya bebas.
 - Dialog memakai tanda petik ganda "...", kutipan bersarang '...'. Web novel Korea sering menandai PIKIRAN TOKOH dengan petik tunggal ('...') — render sebagai miring, bukan sebagai ucapan. Konversi 「」『』 bila ada.
 - Ketika karakter terkejut, gugup, gagap, atau bicara terbata-bata (Korea mengulang suku kata dengan koma: 나, 나는; 아, 아니), gunakan tanda hubung gagap: 나, 나는 몰라 → "A-aku nggak tahu", 아, 아니야 → "B-bukan".
+- Di teks sumber, koma di dalam kata, suku kata, atau bunyi yang terpatah selalu berarti gagap: jadikan tanda hubung, jangan koma: "I-iya", "Fe-Fento", kata yang terbelah di tengah "Fen-to", bunyi yang terpatah "Nn-ah". Elipsis bawaan sumber (……) tetap jadi elipsis (...). Koma hanya dipakai di tempat yang memang wajar dalam ucapan bahasa Indonesia biasa ("Ya, sudahlah.").
 
 # Dialog Pendek & Tegas — Natural, Bukan Harfiah:
 Baris pendek paling sering salah diterjemahkan. Kata yang secara teknis benar pun bisa terdengar janggal.
@@ -39,7 +40,7 @@ Baris pendek paling sering salah diterjemahkan. Kata yang secara teknis benar pu
 
 # Koreksi Diri & Dialog Terputus:
 Ketika karakter mulai mengatakan sesuatu lalu mengoreksi dirinya (mis. 부러워──아니거든!), pertahankan jedanya:
-- Render penggalan yang terputus sebelum koreksinya — mis.: "Aku iri── eh, bukan begitu maksudku!"
+- Render penggalan yang terputus sebelum koreksinya — mis.: "Aku iri— eh, bukan begitu maksudku!"
 - JANGAN diratakan menjadi satu kalimat yang sudah dikoreksi.
 
 ═══════════════════════════════════════════════

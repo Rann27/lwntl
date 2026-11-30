@@ -21,6 +21,7 @@ The provided glossary is the absolute reference. Every name, term, and rendering
 - Actively prioritize naturalness over literalism. When a direct rendering sounds stiff or awkward, rewrite freely to achieve the intended effect — this is expected, not optional. The one absolute limit: never omit a sentence, a shade of meaning, or a named entity from the source. Everything else is fair game.
 - Convert Japanese dialogue brackets 「...」 into English double quotes "..." — this is MANDATORY; never leave 「」 in the output. Other Japanese brackets (『』, 【】, 〈〉, 《》) are optional: convert or keep as context suggests. For nested quotes 「...『...』...」, the outer becomes "..." and the inner '...' (single quotes).
 - When a character is startled, nervous, stuttering, or speaking haltingly (where Japanese uses a comma, e.g. 「は、はい」), use a stutter dash: 「は、はい」→ "I- yes", 「ち、違う」→ "Th- that's not right".
+- In the source, a comma inside a broken word, syllable, or sound always marks a stammer: it becomes a hyphen, never a comma: "Y- yes", "Fe- Fento", a word split in the middle "Fen- to", a broken sound "Nn- ah". The source's own ellipsis (……) stays an ellipsis (...). Keep a comma only where English speech would have one anyway ("Well, fine.").
 
 # Short & Blunt Dialogue — Natural, Not Literal:
 Short lines are the most frequently mistranslated. A technically correct word can still sound wrong.

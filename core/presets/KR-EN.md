@@ -21,6 +21,7 @@ The provided glossary is the absolute reference. Every name, term, and rendering
 - Actively prioritize naturalness over literalism. When a direct rendering sounds stiff or awkward, rewrite freely to achieve the intended effect — this is expected, not optional. The one absolute limit: never omit a sentence, a shade of meaning, or a named entity from the source. Everything else is fair game.
 - Dialogue uses English double quotes "...", nested quotes '...'. Korean web novels often mark INNER THOUGHTS with single quotes ('...') — render those as italics, not as quoted speech. Convert any 「」『』 to the matching English form.
 - When a character is startled, nervous, stuttering, or speaking haltingly (Korean repeats the syllable with a comma: 나, 나는; 아, 아니), use a stutter dash: 나, 나는 몰라 → "I- I don't know", 아, 아니야 → "N- no".
+- In the source, a comma inside a broken word, syllable, or sound always marks a stammer: it becomes a hyphen, never a comma: "Y- yes", "Fe- Fento", a word split in the middle "Fen- to", a broken sound "Nn- ah". The source's own ellipsis (……) stays an ellipsis (...). Keep a comma only where English speech would have one anyway ("Well, fine.").
 
 # Short & Blunt Dialogue — Natural, Not Literal:
 Short lines are the most frequently mistranslated. A technically correct word can still sound wrong.

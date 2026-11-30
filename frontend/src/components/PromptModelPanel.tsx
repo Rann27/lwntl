@@ -27,7 +27,7 @@ interface PromptModelPanelProps {
   onInstructionsChange: (val: string) => void
   systemPrompt: string
   onSystemPromptChange: (val: string) => void
-  onSave: (config: AppConfig, instructions: string, systemPrompt: string, workerId: string, iterationLock: boolean, autoFixCjk: boolean, revisionPass: boolean, lookupEnabled: boolean, lookupChapters: number, systemPromptPreset: string) => void
+  onSave: (config: AppConfig, instructions: string, systemPrompt: string, workerId: string, iterationLock: boolean, autoFixCjk: boolean, revisionPass: boolean, lookupEnabled: boolean, lookupChapters: number, systemPromptPreset: string, glossaryExtraction: boolean) => void
   workerStatuses?: WorkerStatus[]
   loading?: boolean
 }
@@ -109,6 +109,7 @@ export function PromptModelPanel({
   const [iterationLock, setIterationLock] = useState(series?.iterationLock ?? true)
   const [autoFixCjk, setAutoFixCjk] = useState(series?.autoFixCjk ?? false)
   const [revisionPass, setRevisionPass] = useState(series?.revisionPass ?? false)
+  const [glossaryExtraction, setGlossaryExtraction] = useState(series?.glossaryExtraction ?? true)
   const [lookupEnabled, setLookupEnabled] = useState(series?.lookupEnabled ?? false)
   const [lookupChapters, setLookupChapters] = useState(series?.lookupChapters ?? 1)
   const [dirty, setDirty] = useState(false)
@@ -143,6 +144,7 @@ export function PromptModelPanel({
     setIterationLock(series?.iterationLock ?? true)
     setAutoFixCjk(series?.autoFixCjk ?? false)
     setRevisionPass(series?.revisionPass ?? false)
+    setGlossaryExtraction(series?.glossaryExtraction ?? true)
     setLookupEnabled(series?.lookupEnabled ?? false)
     setLookupChapters(series?.lookupChapters ?? 1)
   }, [config, series?.workerId])
@@ -213,7 +215,7 @@ export function PromptModelPanel({
   const [reqParams, setReqParams] = useState<RequestParams | null>(null)
   useEffect(() => {
     if (!selectedWorker) { setReqParams(null); return }
-    describeRequestParams(selectedWorker.provider, selectedWorker.model).then(setReqParams).catch(() => setReqParams(null))
+    describeRequestParams(selectedWorker.provider, selectedWorker.model, selectedWorker.reasoning).then(setReqParams).catch(() => setReqParams(null))
   }, [selectedWorker?.provider, selectedWorker?.model, config])
   const deepseekThinkingOn = selectedWorker?.provider === 'deepseek' && !!config?.deepseekThinking
   const temperatureIgnored = deepseekThinkingOn || reqParams?.temperature === false
@@ -245,6 +247,7 @@ export function PromptModelPanel({
       lookupEnabled,
       lookupChapters,
       customMode ? '' : preset,
+      glossaryExtraction,
     )
     setDirty(false)
   }
@@ -667,6 +670,20 @@ export function PromptModelPanel({
             </p>
           </div>
           <Switch aria-label="AutoFix CJK" checked={autoFixCjk} onCheckedChange={value => { setAutoFixCjk(value); setDirty(true) }} className="ml-3" />
+        </div>
+
+        <div className="flex items-center justify-between px-3 py-2.5" style={{ borderRadius: 'var(--radius)',  border: '1px solid var(--color-border)', backgroundColor: 'var(--color-surface-2)' }}>
+          <div>
+            <span style={{ fontSize: '12px', fontWeight: 600, textTransform: 'none', letterSpacing: '0.4px', color: 'var(--color-text)' }}>
+              Ekstraksi glosarium (call terpisah)
+            </span>
+            <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '2px', lineHeight: 1.5 }}>
+              {glossaryExtraction
+                ? 'Kalau terjemahan tidak menyertakan tabel glosarium, satu call tambahan mengekstrak istilah dari raw + terjemahan. Call ini tidak melihat glosarium series.'
+                : 'Mati: istilah baru hanya diambil dari tabel yang ditulis model penerjemah (yang melihat glosarium). Bab tanpa tabel tidak menambah istilah.'}
+            </p>
+          </div>
+          <Switch aria-label="Ekstraksi glosarium" checked={glossaryExtraction} onCheckedChange={value => { setGlossaryExtraction(value); setDirty(true) }} className="ml-3" />
         </div>
 
         <div className="flex items-center justify-between px-3 py-2.5" style={{ borderRadius: 'var(--radius)',  border: '1px solid var(--color-border)', backgroundColor: 'var(--color-surface-2)' }}>

@@ -31,6 +31,7 @@ Glosarium yang disediakan adalah acuan mutlak. Setiap nama, istilah, dan terjema
 - Utamakan kenaturalan di atas keharfiahan secara aktif. Ketika terjemahan langsung terdengar kaku atau janggal, tulis ulang dengan bebas untuk mencapai efek yang dimaksud — ini diharapkan, bukan opsional. Satu-satunya batas mutlak: jangan pernah menghilangkan kalimat, makna, atau entitas bernama apa pun dari sumber. Selebihnya bebas.
 - Tanda petik dialog memakai gaya Indonesia: "..." (petik ganda), kutipan bersarang '...' (petik tunggal).
 - Ketika karakter terkejut, gugup, gagap, atau bicara terbata-bata, Bahasa Inggris memakai tanda hubung gagap; pertahankan polanya: "I- I don't know" → "A-aku nggak tahu", "Th- that's not right" → "B-bukan begitu", "W-what are you doing?!" → "A-apa yang kamu lakukan?!".
+- Di teks sumber, koma di dalam kata, suku kata, atau bunyi yang terpatah selalu berarti gagap: jadikan tanda hubung, jangan koma: "I-iya", "Fe-Fento", kata yang terbelah di tengah "Fen-to", bunyi yang terpatah "Nn-ah". Elipsis bawaan sumber (……) tetap jadi elipsis (...). Koma hanya dipakai di tempat yang memang wajar dalam ucapan bahasa Indonesia biasa ("Ya, sudahlah.").
 
 # Dialog Pendek & Tegas — Natural, Bukan Harfiah:
 Baris pendek paling sering salah diterjemahkan. Kata yang secara teknis benar pun bisa terdengar janggal.
@@ -49,7 +50,7 @@ Baris pendek paling sering salah diterjemahkan. Kata yang secara teknis benar pu
 
 # Koreksi Diri & Dialog Terputus:
 Ketika karakter mulai mengatakan sesuatu lalu mengoreksi dirinya, pertahankan jedanya:
-- Render penggalan yang terputus sebelum koreksinya — mis. "I'm so jealous— I mean, no!" → "Aku iri── eh, bukan begitu maksudku!"
+- Render penggalan yang terputus sebelum koreksinya — mis. "I'm so jealous— I mean, no!" → "Aku iri— eh, bukan begitu maksudku!"
 - JANGAN diratakan menjadi satu kalimat yang sudah dikoreksi.
 
 ═══════════════════════════════════════════════

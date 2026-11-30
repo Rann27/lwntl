@@ -187,7 +187,7 @@ export function SeriesSettingsPage() {
   }, [chapters])
 
   // Save config + instructions + systemPrompt
-  const handleSaveSettings = async (newConfig: AppConfig, newInstructions: string, newSystemPrompt: string, workerId: string, iterationLock: boolean, autoFixCjk: boolean, revisionPass: boolean, lookupEnabled: boolean, lookupChapters: number, systemPromptPreset: string) => {
+  const handleSaveSettings = async (newConfig: AppConfig, newInstructions: string, newSystemPrompt: string, workerId: string, iterationLock: boolean, autoFixCjk: boolean, revisionPass: boolean, lookupEnabled: boolean, lookupChapters: number, systemPromptPreset: string, glossaryExtraction: boolean) => {
     if (!seriesId || !series) return
     setSaveLoading(true)
     try {
@@ -197,9 +197,9 @@ export function SeriesSettingsPage() {
       await saveInstructions(seriesId, newInstructions)
       setInstructions(newInstructions)
 
-      await updateSeries(seriesId, series.title, series.sourceLanguage, series.targetLanguage, newSystemPrompt, workerId, iterationLock, autoFixCjk, undefined, revisionPass, lookupEnabled, lookupChapters, systemPromptPreset)
+      await updateSeries(seriesId, series.title, series.sourceLanguage, series.targetLanguage, newSystemPrompt, workerId, iterationLock, autoFixCjk, undefined, revisionPass, lookupEnabled, lookupChapters, systemPromptPreset, glossaryExtraction)
       setSystemPrompt(newSystemPrompt)
-      setSeries((prev) => prev ? { ...prev, systemPrompt: newSystemPrompt, systemPromptPreset, instructions: newInstructions, workerId, iterationLock, autoFixCjk, revisionPass, lookupEnabled, lookupChapters } : prev)
+      setSeries((prev) => prev ? { ...prev, systemPrompt: newSystemPrompt, systemPromptPreset, instructions: newInstructions, workerId, iterationLock, autoFixCjk, revisionPass, lookupEnabled, lookupChapters, glossaryExtraction } : prev)
       setWorkerStatuses(await getWorkerStatuses())
 
       toast.success(t.seriesSettings.saveSuccess)
