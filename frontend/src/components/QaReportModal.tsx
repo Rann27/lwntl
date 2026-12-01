@@ -21,6 +21,7 @@ import { GlossaryReviewFlow } from './GlossaryReviewFlow'
 import { useI18n } from '../i18n'
 import { ChapterReviewModal } from './ChapterReviewModal'
 import { IllustrationPanel } from './IllustrationPanel'
+import { CorrectionsPanel } from './CorrectionsPanel'
 import type { QaReport, QaFixPreview, QaSeverity, QaChapterReport, GlossaryAudit, GlossaryAuditEntry } from '../types'
 
 interface Props {
@@ -31,7 +32,7 @@ interface Props {
   onApplied?: () => void
 }
 
-type Tab = 'chapters' | 'volume' | 'glossary' | 'fixes' | 'rename' | 'images'
+type Tab = 'chapters' | 'volume' | 'glossary' | 'fixes' | 'rename' | 'images' | 'corrections'
 
 const SEV_COLOR: Record<QaSeverity, string> = { high: 'var(--fg-red)', medium: 'var(--fg-orange)', low: 'var(--muted-foreground)' }
 
@@ -460,7 +461,7 @@ export function QaReportModal({ open, onClose, seriesId, disabled, onApplied }: 
 
         {/* Tabs */}
         <div className="flex" style={{ borderBottom: '1px solid var(--color-border)', flexShrink: 0 }}>
-          {([['chapters', 'Per Bab'], ['volume', 'Volume'], ['glossary', 'Glosarium'], ['fixes', 'Perbaikan Aman'], ['rename', 'Ganti Nama'], ['images', 'Ilustrasi']] as [Tab, string][]).map(([k, label]) => (
+          {([['chapters', 'Per Bab'], ['volume', 'Volume'], ['glossary', 'Glosarium'], ['fixes', 'Perbaikan Aman'], ['rename', 'Ganti Nama'], ['images', 'Ilustrasi'], ['corrections', 'Koreksi']] as [Tab, string][]).map(([k, label]) => (
             <Button variant="ghost" key={k} onClick={() => setTab(k)} style={{ borderRadius: 'var(--radius)',
               padding: '8px 16px', fontSize: '12px', fontWeight: 600, textTransform: 'none', border: 'none', cursor: 'pointer',
               borderRight: '1px solid var(--color-border)',
@@ -675,6 +676,12 @@ export function QaReportModal({ open, onClose, seriesId, disabled, onApplied }: 
           {/* ── Illustration placement (uses the series' worker) ── */}
           {tab === 'images' && (
             <IllustrationPanel seriesId={seriesId} disabled={disabled}
+              onApplied={() => { onApplied?.(); scan() }} />
+          )}
+
+          {/* ── Reviewer corrections (uses the series' worker) ── */}
+          {tab === 'corrections' && (
+            <CorrectionsPanel seriesId={seriesId} disabled={disabled}
               onApplied={() => { onApplied?.(); scan() }} />
           )}
 

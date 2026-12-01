@@ -57,3 +57,80 @@ def read_json(path) -> Any:
             if attempt == _READ_RETRIES - 1:
                 raise
             time.sleep(_RETRY_DELAY * (attempt + 1))
+
+
+# ── Cross-process locks ──────────────────────────────────────────────────────
+# The app and the MCP server (mcp_server.py) are separate processes writing the
+# same JSON files. A thread lock only covers one process, so a read-modify-write
+# also holds an OS lock on "<key>.lock" next to the file. Re-entrant per thread:
+# mutators that call other mutators of the same file take the OS lock once.
+
+_held = threading.local()
+_LOCK_TIMEOUT = 30.0
+
+
+class _FileLock:
+    def __init__(self, path: Path):
+        self.path = path
+        self.handle = None
+
+    def acquire(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.handle = open(self.path, "a+b")
+        deadline = time.time() + _LOCK_TIMEOUT
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    self.handle.seek(0)
+                    msvcrt.locking(self.handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(self.handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except OSError:
+                if time.time() > deadline:
+                    self.handle.close()
+                    raise TimeoutError(f"File is locked by another process: {self.path.parent}")
+                time.sleep(0.05)
+
+    def release(self):
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self.handle.seek(0)
+                msvcrt.locking(self.handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.handle, fcntl.LOCK_UN)
+        finally:
+            self.handle.close()
+
+
+class process_lock:
+    """`with process_lock(path_of_json):` — exclusive across processes, re-entrant per thread."""
+
+    def __init__(self, path):
+        self.key = str(Path(path).with_name(Path(path).name + ".lock"))
+
+    def __enter__(self):
+        held = getattr(_held, "locks", None)
+        if held is None:
+            held = _held.locks = {}
+        entry = held.get(self.key)
+        if entry:
+            entry[1] += 1
+            return self
+        lock = _FileLock(Path(self.key))
+        lock.acquire()
+        held[self.key] = [lock, 1]
+        return self
+
+    def __exit__(self, *exc):
+        held = _held.locks
+        entry = held[self.key]
+        entry[1] -= 1
+        if entry[1] == 0:
+            del held[self.key]
+            entry[0].release()
+        return False

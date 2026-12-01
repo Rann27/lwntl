@@ -1063,3 +1063,87 @@ export async function illustrationApply(seriesId: string,
   if (isApiError(result)) throw new Error(result.message)
   return result as { moved: number; chapters: number; skipped: string[] }
 }
+
+export interface McpSetup {
+  supported: boolean
+  configPath: string
+  skillPath: string
+  configInstalled: boolean
+  skillInstalled: boolean
+  configError: string
+  snippet: string
+  permission: string
+  skillName: string
+}
+
+export async function getMcpSetup(): Promise<McpSetup> {
+  const result = await getApi().get_mcp_setup()
+  if (isApiError(result)) throw new Error(result.message)
+  return result as McpSetup
+}
+
+export async function installMcpAntigravity(): Promise<McpSetup> {
+  const result = await getApi().install_mcp_antigravity()
+  if (isApiError(result)) throw new Error(result.message)
+  return result as McpSetup
+}
+
+/** Series the MCP server (a separate process) changed after event `since`. */
+export async function pollMcpChanges(since: number): Promise<{ seq: number; seriesIds: string[] }> {
+  const result = await getApi().poll_mcp_changes(since)
+  if (isApiError(result)) throw new Error(result.message)
+  return result as { seq: number; seriesIds: string[] }
+}
+
+export interface CorrectionRow {
+  item: number
+  docxIndex: number
+  instruction: string
+  quote: string
+  status: 'ready' | 'unresolved' | 'error'
+  note?: string
+  docxText?: string
+  chapterId?: string
+  chapterNumber?: string
+  para?: number
+  before?: string
+  after?: string
+  changed?: boolean
+  quoteMatches?: boolean
+}
+
+export interface CorrectionPreview {
+  items: { paragraphs: number[]; instruction: string; quote: string }[]
+  rows: CorrectionRow[]
+  mapSource: 'export' | 'reviewed'
+  worker: string
+  docxPath: string
+}
+
+export interface CorrectionApplyResult {
+  applied: number
+  chapters: number
+  skipped: string[]
+  docx?: { written: number; skipped: string[]; backup: string; path: string }
+}
+
+/** Native picker: the reviewed .docx's path is needed to write fixes back into it. */
+export async function pickDocxFile(): Promise<{ cancelled: boolean; path: string; name?: string }> {
+  const result = await getApi().pick_docx_file()
+  if (isApiError(result)) throw new Error(result.message)
+  return result as { cancelled: boolean; path: string; name?: string }
+}
+
+export async function correctionsPrepare(seriesId: string, prompt: string, docxPath?: string): Promise<CorrectionPreview> {
+  const result = await getApi().corrections_prepare(seriesId, prompt, docxPath ?? null)
+  if (isApiError(result)) throw new Error(result.message)
+  return result as CorrectionPreview
+}
+
+export async function correctionsApply(seriesId: string,
+  rows: { chapterId: string; para: number; before: string; after: string; docxIndex: number; docxText: string }[],
+  docxPath?: string): Promise<CorrectionApplyResult> {
+  const result = await getApi().corrections_apply(seriesId, JSON.stringify(rows), docxPath ?? null)
+  if (isApiError(result)) throw new Error(result.message)
+  return result as CorrectionApplyResult
+}

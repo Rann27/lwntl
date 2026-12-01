@@ -13,12 +13,13 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, List, Any, Optional
 from .config import get_profile_data_dir
-from .atomic import write_json, read_json
+from .atomic import write_json, read_json, process_lock
 
 
 
 # One lock per chapter file: the translator checkpoints a chapter while the UI
-# may change the same chapter, and each mutator is read-modify-write.
+# may change the same chapter, and each mutator is read-modify-write. The
+# process lock extends that to the MCP server, a second process.
 _chapter_locks: Dict[str, threading.RLock] = {}
 _chapter_locks_guard = threading.Lock()
 
@@ -28,7 +29,7 @@ def _chapter_locked(fn):
     def wrapper(series_id, chapter_id, *args, **kwargs):
         with _chapter_locks_guard:
             lock = _chapter_locks.setdefault(f"{series_id}/{chapter_id}", threading.RLock())
-        with lock:
+        with lock, process_lock(get_chapter_path(series_id, chapter_id)):
             return fn(series_id, chapter_id, *args, **kwargs)
     return wrapper
 

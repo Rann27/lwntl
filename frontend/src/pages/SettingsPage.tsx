@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { McpSection } from '../components/McpSection'
 import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -48,13 +49,13 @@ const API_KEY_FIELDS: Array<{
   { provider: 'openaicompat', field: 'openaicompatApiKey', label: 'OpenAI Compatible', hasBaseUrl: true },
 ]
 
-type SettingsTab = 'general' | 'providers' | 'workers'
+type SettingsTab = 'general' | 'providers' | 'workers' | 'mcp'
 const TAB_KEY = 'lwntl.settingsTab'
 
 function readTab(): SettingsTab {
   try {
     const v = localStorage.getItem(TAB_KEY)
-    if (v === 'general' || v === 'providers' || v === 'workers') return v
+    if (v === 'general' || v === 'providers' || v === 'workers' || v === 'mcp') return v
   } catch { /* storage unavailable */ }
   return 'general'
 }
@@ -82,7 +83,7 @@ export function SettingsPage() {
     try { localStorage.setItem(TAB_KEY, next) } catch { /* storage unavailable */ }
   }
   const tabs: [SettingsTab, string][] = [
-    ['general', t.settings.tabGeneral], ['providers', t.settings.tabProviders], ['workers', t.settings.tabWorkers],
+    ['general', t.settings.tabGeneral], ['providers', t.settings.tabProviders], ['workers', t.settings.tabWorkers], ['mcp', 'Antigravity (MCP)'],
   ]
 
   const handleSave = async (newConfig: AppConfig) => {
@@ -105,7 +106,8 @@ export function SettingsPage() {
           {/* Tabs */}
           <div><h1 className="ui-h1 mb-2">{t.settings.title}</h1><p className="text-sm text-muted-foreground">{config?.uiLanguage === 'en' ? 'Customize the app, provider connections, and translation workers.' : 'Sesuaikan aplikasi, koneksi provider, dan worker terjemahan.'}</p></div>
           <Tabs value={tab} onValueChange={value => setTab(value as SettingsTab)}>
-            <TabsList aria-label={t.settings.title}>
+            <TabsList aria-label={t.settings.title} className="max-w-full flex-wrap justify-start group-data-[orientation=horizontal]/tabs:h-auto">
+
               {tabs.map(([key, label]) => <TabsTrigger key={key} value={key}>{label}</TabsTrigger>)}
             </TabsList>
 
@@ -140,6 +142,7 @@ export function SettingsPage() {
           )}
 
           {config && tab === 'workers' && <TabsContent value="workers" className="mt-4"><WorkerSection config={config} onSave={handleSave} /></TabsContent>}
+          {config && tab === 'mcp' && <TabsContent value="mcp" className="mt-4"><McpSection /></TabsContent>}
           </Tabs>
         </div>
       </main>

@@ -24,6 +24,7 @@ A desktop application for translating Light Novels and Web Novels with AI langua
   - [Prompts and presets](#prompts-and-presets)
   - [QA Scan](#qa-scan)
   - [Agent Run (review)](#agent-run-review)
+  - [Antigravity (MCP)](#antigravity-mcp)
   - [Version history and backups](#version-history-and-backups)
   - [Exporting](#exporting)
 - [Recommended pipeline](#recommended-pipeline)
@@ -247,8 +248,28 @@ The glossary is per series and **non-negotiable** in the prompt: each entry has 
 - **Auto-fix** — mechanical findings (typography, source marks, romanization, bold, italics, quotes, spelling, acronyms) are fixed with **PERBAIKI SEMUA AUTO-FIX**, or per category in **Perbaikan Aman**. Previous versions go to each chapter's history.
 - **Tinjau & perbaiki** opens a chapter with its findings next to the source lines; edit a paragraph, or ask the model for a suggested fix.
 - **Ganti Nama** renames a rendering everywhere it can re-enter the model's context (text, summaries, memory, glossary).
+- **Koreksi** applies a reviewer's correction prompt that points at paragraph numbers of the exported .docx (`#3254`, 0-based, as python-docx counts them). LWNTL rebuilds the same export in memory and maps every number to the chapter paragraph it came from (or, given the reviewed .docx, finds its paragraphs by text). The series' worker splits the prompt into fixes and rewrites each paragraph with its source lines, glossary and similar lines of the chapter; results that did not change or still contain source characters are flagged. Fixes are previewed and editable; applying archives each changed chapter first and skips a paragraph that changed since the preview. With **Terapkan juga ke file ini**, the same fixes are written into the reviewed .docx in place (copied to `.bak.docx` first; paragraph formatting kept, italics rendered). In Antigravity, `find_docx_paragraphs` does the same mapping for the agent.
 - **Ilustrasi** finds illustrations far from their source position (for example under the chapter title) or missing from the translation. The series' worker names the paragraphs that translate the source lines just before and after each image, and a second check compares the current spot against the new one. Proposals marked **Pasti** are ticked; **Perlu dicek** ones (part of the scene untranslated, or two answers that disagree) can be nudged a paragraph at a time. Only the placeholder lines move, and each changed chapter is archived to version history first. **Periksa tanpa AI** estimates positions without tokens.
 - Findings are shown in the app language (Indonesian or English).
+
+### Antigravity (MCP)
+
+Translate with your Google AI plan inside Antigravity instead of an API key. The agent in Antigravity does the translating; LWNTL runs as an MCP server (`mcp_server.py`) and acts as its workbench. LWNTL calls no model in this mode.
+
+**Setup:** Settings → **Antigravity (MCP)** → **Pasang ke Antigravity**. This adds the `lwntl` server to `~/.gemini/config/mcp_config.json` (the existing file is backed up to `.json.bak`, other servers are left alone) and installs the `lwntl-translate` skill. Restart Antigravity and allow `mcp(lwntl/*)` once so the agent is not asked for approval on every chapter. Requires running LWNTL from source (`run.bat`).
+
+**Use:** in the Antigravity agent chat, type `/lwntl-translate` and the series title. The series comes from the profile active in LWNTL.
+
+How a run works:
+
+| Tool | What LWNTL does |
+|---|---|
+| `begin_series` | Hands over the series rules once (the same system prompt the app sends) plus the output contract and the chapter queue |
+| `next_chapter` | Gives the next chapter with only the glossary entries it uses, the story so far and what the checks expect. Chapters over 1,500 lines come in parts cut at a blank line (preferring scene markers, never next to an illustration) |
+| `submit_translation` | Gates every part with the chapter checks: a missing illustration, source characters or brackets, dropped dialogue or sections, a lost scene marker or a duplicated paragraph sends it back with the exact problems. The last part saves the chapter like an app translation: previous version archived, summary for rolling memory, new terms auto-applied to the glossary |
+| `qa_report`, `apply_safe_fixes`, `read_paragraphs`, `edit_paragraph`, `glossary_lookup`, `progress` | The QA pass over the same data the QA Scan shows; paragraph edits are guarded against stale indices and archived once per chapter |
+
+LWNTL can stay open: chapters finished in Antigravity turn Done live. A chapter being translated in the app is never touched by the agent, and the app and the MCP server use cross-process file locks. Export from LWNTL as usual.
 
 ### Agent Run (review)
 
@@ -349,6 +370,8 @@ Builds a portable folder with PyInstaller (`lwntl.spec`) into `dist\LWNTL\`. The
 lwntl/
 ├── main.py                  # PyWebView entry point
 ├── api.py                   # Python methods exposed to the frontend
+├── mcp_server.py            # MCP server for Antigravity (stdio)
+├── mcp/antigravity/         # lwntl-translate skill installed into Antigravity
 ├── run.bat / build.bat      # Launcher and PyInstaller build (Windows)
 ├── lwntl.spec               # PyInstaller spec
 ├── requirements.txt
@@ -374,6 +397,8 @@ lwntl/
 │   ├── cjk_autofix.py       # AutoFix CJK
 │   ├── placeholder.py       # Illustration placeholder preservation
 │   ├── illustration_align.py # Putting dropped / misplaced illustrations where the source has them
+│   ├── mcp_bridge.py        # MCP workflow: chapter packs, submission gate, QA tools
+│   ├── mcp_setup.py         # Antigravity config + skill installer
 │   ├── image_sync.py        # Image folder ↔ placeholders
 │   ├── term_match.py        # Shared term matching (pre-filter, duplicates, audit, QA)
 │   ├── glossary_guard.py    # Name-part conflict checks

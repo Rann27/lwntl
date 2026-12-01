@@ -327,6 +327,81 @@ test('library loads even when the pywebview bridge binds its methods late', asyn
   await expect(page.getByRole('button', { name: 'The Apothecary Diaries', exact: true })).toBeVisible()
 })
 
+for (const theme of ['light', 'dark']) test(`antigravity mcp: ${theme} install and accessibility`, async ({ page }) => {
+  await installMockApi(page, theme)
+  await page.goto('/#/settings')
+  await page.getByRole('tab', { name: 'Antigravity (MCP)' }).click()
+  await expect(page.getByText('Server MCP di Antigravity: belum')).toBeVisible()
+  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(axe.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([])
+  await page.getByRole('button', { name: 'Pasang ke Antigravity' }).click()
+  await expect(page.getByText('Server MCP di Antigravity: terpasang')).toBeVisible()
+  await expect(page.getByText('Skill /lwntl-translate: terpasang')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Perbarui pemasangan' })).toBeVisible()
+})
+
+test('chapters written by the MCP server show up without a reload', async ({ page }) => {
+  await installMockApi(page)
+  await page.goto('/#/series/series-1/settings')
+  const row = page.locator('div.group').filter({ hasText: 'Between the lines' })
+  await expect(row.locator('[title="Menunggu"]')).toHaveCount(1)
+  // another process (Antigravity via MCP) finishes the chapter: no window event, only the change log
+  await page.evaluate(() => {
+    const w = window as any
+    w.__uiFixture.chapters.find((c: any) => c.id === 'chapter-5').status = 'done'
+    w.__mcpSeries = ['series-1']
+    w.__mcpSeq = 1
+  })
+  await expect(row.locator('[title="Selesai"]')).toHaveCount(1, { timeout: 8000 })
+})
+
+for (const theme of ['light', 'dark']) test(`corrections: ${theme} reviewer fixes are previewed, edited and applied`, async ({ page }) => {
+  await installMockApi(page, theme)
+  await page.goto('/#/series/series-1/settings')
+  await page.locator('button').filter({ hasText: /QA Scan/i }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Koreksi', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Siapkan koreksi' })).toBeDisabled()
+  await dialog.getByRole('textbox', { name: 'Prompt koreksi' }).fill('1. #298, #314: insert a space before the quote. 2. #3254: remove the dash.')
+  await dialog.getByRole('button', { name: 'Siapkan koreksi' }).click()
+  // a real change is ticked, an unchanged one and an unresolved one are not
+  await expect(dialog.getByRole('checkbox', { name: 'Terapkan koreksi paragraf 298' })).toBeChecked()
+  await expect(dialog.getByRole('checkbox', { name: 'Terapkan koreksi paragraf 314' })).not.toBeChecked()
+  await expect(dialog.getByRole('checkbox', { name: 'Terapkan koreksi paragraf 3254' })).toBeDisabled()
+  await expect(dialog.getByText('Tidak berubah')).toBeVisible()
+  const axe = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(axe.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([])
+  // editing the unchanged one by hand ticks it
+  await dialog.getByRole('textbox', { name: 'Hasil koreksi paragraf 314' }).fill('a little "hmph" (fixed)')
+  await expect(dialog.getByRole('checkbox', { name: 'Terapkan koreksi paragraf 314' })).toBeChecked()
+  await dialog.getByRole('button', { name: 'Terapkan koreksi' }).click()
+  await expect(dialog.getByText(/2 koreksi diterapkan di 1 bab/)).toBeVisible()
+  const call = await page.evaluate(() => (window as any).__uiFixture.calls.find((c: any) => c.method === 'corrections_apply'))
+  expect(JSON.parse(call.args[1])).toEqual([
+    { chapterId: 'chapter-1', para: 98, before: 'said,"No."', after: 'said, "No."', docxIndex: 298, docxText: 'said,"No."' },
+    { chapterId: 'chapter-1', para: 114, before: 'a little "hmph"', after: 'a little "hmph" (fixed)', docxIndex: 314, docxText: 'a little "hmph"' },
+  ])
+  expect(call.args[2]).toBeNull()
+})
+
+test('corrections can be written into the reviewed docx too', async ({ page }) => {
+  await installMockApi(page)
+  await page.goto('/#/series/series-1/settings')
+  await page.locator('button').filter({ hasText: /QA Scan/i }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Koreksi', exact: true }).click()
+  await dialog.getByRole('button', { name: /Pilih docx yang direview/ }).click()
+  const toggle = dialog.getByRole('checkbox', { name: /Terapkan juga ke file Translations\.docx/ })
+  await expect(toggle).toBeChecked()
+  await dialog.getByRole('textbox', { name: 'Prompt koreksi' }).fill('#298: insert a space.')
+  await dialog.getByRole('button', { name: 'Siapkan koreksi' }).click()
+  await dialog.getByRole('button', { name: 'Terapkan koreksi' }).click()
+  await expect(dialog.getByText(/1 paragraf ditulis ke Translations\.docx; cadangannya Translations\.bak\.docx/)).toBeVisible()
+  const calls = await page.evaluate(() => (window as any).__uiFixture.calls.filter((c: any) => c.method.startsWith('corrections_')))
+  expect(calls[0].args[2]).toBe('C:/Books/Translations.docx')
+  expect(calls[1].args[2]).toBe('C:/Books/Translations.docx')
+})
+
 test('chapter list and library cards follow translation events live', async ({ page }) => {
   await installMockApi(page)
   await page.goto('/#/series/series-1/settings')

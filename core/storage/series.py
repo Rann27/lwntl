@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Dict, List, Any, Optional
 from .config import get_profile_data_dir
 from ..term_match import SAME, find_duplicate, normalize
-from .atomic import write_json, read_json
+from .atomic import write_json, read_json, process_lock
 
 # Source languages whose glossary source terms must be written in the original
 # CJK script — a Latin-only source term is almost always an extraction mistake
@@ -58,6 +58,23 @@ def _normalize_series(series: Dict[str, Any]) -> Dict[str, Any]:
     series.setdefault("docTemplate", "")
     series.setdefault("termVariantsAccepted", {})
     return series
+
+
+
+def _series_locked(fn):
+    """Serialize read-modify-write of series.json across threads and processes (app + MCP server)."""
+    import functools
+    import threading
+    locks = _series_locked.__dict__.setdefault("locks", {})
+    guard = _series_locked.__dict__.setdefault("guard", threading.Lock())
+
+    @functools.wraps(fn)
+    def wrapper(series_id, *args, **kwargs):
+        with guard:
+            lock = locks.setdefault(series_id, threading.RLock())
+        with lock, process_lock(get_series_path(series_id)):
+            return fn(series_id, *args, **kwargs)
+    return wrapper
 
 
 def get_series_dir() -> Path:
@@ -179,6 +196,7 @@ def get_series(series_id: str) -> Optional[Dict[str, Any]]:
     return _normalize_series(series)
 
 
+@_series_locked
 def update_series(series_id: str, title: str, language: str,
                   target_language: str = None, system_prompt: str = None,
                   worker_id: str = None, iteration_lock: bool = None,
@@ -282,6 +300,7 @@ def delete_series(series_id: str) -> bool:
     return True
 
 
+@_series_locked
 def save_instructions(series_id: str, instructions: str) -> bool:
     """
     Update series instructions
@@ -335,6 +354,7 @@ def _clean_aliases(series: Dict[str, Any], source_term: str, aliases: Optional[L
     return out
 
 
+@_series_locked
 def add_glossary_entry(series_id: str, source_term: str, translated_term: str, notes: str,
                        aliases: Optional[List[str]] = None) -> Dict[str, Any]:
     """
@@ -391,6 +411,7 @@ def add_glossary_entry(series_id: str, source_term: str, translated_term: str, n
     return entry
 
 
+@_series_locked
 def update_glossary_entry(series_id: str, entry_id: str, source_term: str, translated_term: str, notes: str) -> Dict[str, Any]:
     """
     Update a glossary entry
@@ -444,6 +465,7 @@ def update_glossary_entry(series_id: str, entry_id: str, source_term: str, trans
     return entry
 
 
+@_series_locked
 def add_glossary_alias(series_id: str, entry_id: str, alias: str) -> Dict[str, Any]:
     """
     Record another source spelling of an entry (まおう for 魔王, a variant kanji).
@@ -477,6 +499,7 @@ def add_glossary_alias(series_id: str, entry_id: str, alias: str) -> Dict[str, A
     return entry
 
 
+@_series_locked
 def remove_glossary_alias(series_id: str, entry_id: str, alias: str) -> Dict[str, Any]:
     """Drop one alias spelling from an entry."""
     series = get_series(series_id)
@@ -499,6 +522,7 @@ def remove_glossary_alias(series_id: str, entry_id: str, alias: str) -> Dict[str
     return entry
 
 
+@_series_locked
 def delete_glossary_entry(series_id: str, entry_id: str) -> bool:
     """
     Delete a glossary entry from a series
@@ -529,6 +553,7 @@ def delete_glossary_entry(series_id: str, entry_id: str) -> bool:
     return True
 
 
+@_series_locked
 def move_series_to_group(series_id: str, group_id: Optional[str]) -> Dict[str, Any]:
     """Move a series into a group (or to root when group_id is None)."""
     series = get_series(series_id)

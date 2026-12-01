@@ -109,6 +109,24 @@ export async function installMockApi(page: Page, theme = 'light', empty = false)
         case 'create_group': { const added = { ...groups[0], id: 'new-group', name: args[0], parentId: args[1], color: args[2] }; groups.push(added); return structuredClone(added) }
         case 'qa_scan_series': return { chapters: [], findings: [], chapterCount: 4, stats: { high: 0, medium: 0, low: 0 }, totals: { high: 0, medium: 0, low: 0, byType: {} }, volume: { nameVariants: [], quoteStyle: { majority: 'curly', deviating: [] }, openers: { average: 0, outliers: [] }, length: { median: 30, outliers: [] }, diction: [], frequency: { words: [], bigrams: [], trigrams: [] }, glossary: [] } }
         case 'glossary_audit': return { groups: [], conflicts: [], stats: {} }
+        case 'pick_docx_file': return { error: false, cancelled: false, path: 'C:/Books/Translations.docx', name: 'Translations.docx' }
+        case 'corrections_prepare': return { mapSource: args[2] ? 'reviewed' : 'export', docxPath: args[2] ?? '', worker: 'Mock worker',
+          items: [{ paragraphs: [298, 314], instruction: 'Insert a space before the opening quote.', quote: '' }, { paragraphs: [3254], instruction: 'Remove the em dash after Luka.', quote: 'Luka' }],
+          rows: [
+            { item: 0, docxIndex: 298, instruction: 'Insert a space before the opening quote.', quote: '', status: 'ready', chapterId: 'chapter-1', chapterNumber: '4', para: 98, docxText: 'said,"No."', before: 'said,"No."', after: 'said, "No."', changed: true, quoteMatches: true },
+            { item: 0, docxIndex: 314, instruction: 'Insert a space before the opening quote.', quote: '', status: 'ready', chapterId: 'chapter-1', chapterNumber: '4', para: 114, docxText: 'a little "hmph"', before: 'a little "hmph"', after: 'a little "hmph"', changed: false, quoteMatches: true },
+            { item: 1, docxIndex: 3254, instruction: 'Remove the em dash after Luka.', quote: 'Luka', status: 'unresolved', docxText: '', note: 'Paragraf ini tidak ditemukan' },
+          ] }
+        case 'corrections_apply': { const rows = JSON.parse(String(args[1])); return { applied: rows.length, chapters: 1, skipped: [], ...(args[2] ? { docx: { written: rows.length, skipped: [], backup: 'C:\\Books\\Translations.bak.docx', path: String(args[2]) } } : {}) } }
+        case 'get_mcp_setup': case 'install_mcp_antigravity': {
+          const w = window as any
+          if (key === 'install_mcp_antigravity') w.__mcpInstalled = true
+          const on = !!w.__mcpInstalled
+          return { supported: true, configPath: 'C:/Users/me/.gemini/config/mcp_config.json', skillPath: 'C:/Users/me/.gemini/config/skills/lwntl-translate/SKILL.md',
+            configInstalled: on, skillInstalled: on, configError: '', permission: 'mcp(lwntl/*)', skillName: 'lwntl-translate',
+            snippet: '{"mcpServers": {"lwntl": {"command": "python.exe", "args": ["mcp_server.py"]}}}' }
+        }
+        case 'poll_mcp_changes': { const w = window as any; const seq = w.__mcpSeq ?? 0; return { seq, seriesIds: Number(args[0]) >= 0 && seq > Number(args[0]) ? (w.__mcpSeries ?? []) : [] } }
         case 'illustration_preview': return { checkedChapters: 1, errors: [], worker: 'Mock worker', items: [
           { chapterId: 'chapter-1', chapterNumber: '1', chapterTitle: 'One', id: '0:image_a.jpg', placeholder: 'Image PlaceHolder: image_a.jpg', kind: 'moved', sourcePercent: 66, sourceBefore: 'Source line before.', sourceAfter: 'Source line after.', fromSlot: 1, fromPercent: 0, from: { before: '# Chapter 1', after: 'First paragraph.' }, toSlot: 5, toPercent: 67, to: { before: 'Paragraph five.', after: 'Paragraph six.' }, around: [3, 4, 5, 6, 7].map(n => ({ n, text: `Paragraph ${['', '', '', 'three', 'four', 'five', 'six', 'seven'][n]}.` })), method: 'ai', sure: true, fingerprint: 'abc' },
           { chapterId: 'chapter-2', chapterNumber: '2', chapterTitle: 'Two', id: '1:image_b.jpg', placeholder: 'Image PlaceHolder: image_b.jpg', kind: 'missing', sourcePercent: 40, sourceBefore: 'Another line.', sourceAfter: 'Next line.', fromSlot: null, fromPercent: null, from: null, toSlot: 9, toPercent: 41, to: { before: 'Nine.', after: 'Ten.' }, around: [{ n: 9, text: 'Nine.' }, { n: 10, text: 'Ten.' }], method: 'ai', sure: false, fingerprint: 'def' },

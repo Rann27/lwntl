@@ -250,105 +250,9 @@ class Translator:
         self._batch_active = False
 
     def _auto_apply_glossary(self, series_id: str, chapter_id: str):
-        """
-        After a chapter is translated, auto-apply its extracted glossary terms
-        to the series glossary. This gives the next chapter in the batch
-        up-to-date context.
+        """See auto_apply_chapter_terms (shared with the MCP bridge)."""
+        auto_apply_chapter_terms(series_id, chapter_id, log=self._log)
 
-        A proposed term that is already in the glossary under any spelling
-        (term_match.find_duplicate) is never added again. One with a new source
-        spelling but exactly the rendering of an existing name or proper term
-        is recorded as an alias of that entry instead of a second row.
-        """
-        from .storage.series import get_series, add_glossary_entry, add_glossary_alias
-        from .glossary_guard import find_conflict
-        from .term_match import ALIAS, find_duplicate, rendering_key
-        try:
-            chapter = get_chapter(series_id, chapter_id)
-            if not chapter or chapter.get("status") != "done":
-                return
-            glossary_updates = chapter.get("glossaryUpdates") or {}
-            new_entries = glossary_updates.get("entries", [])
-            if not new_entries:
-                return
-
-            series = get_series(series_id)
-            current = list(series.get("glossary", [])) if series else []
-
-            source_lang = (series.get("sourceLanguage") or "") if series else ""
-            cjk_source = _is_cjk_source(source_lang)
-
-            # Lock only what recurs. A term that appears in a single chapter of the
-            # imported volume gains nothing from being locked (that chapter is
-            # already done) and buries the entries that matter. Characters are
-            # always kept — a name mentioned once still needs a fixed spelling.
-            from .glossary_audit import count_source, is_character
-            from .glossary_guard import looks_like_full_name
-            from .storage.chapters import get_chapters as _all_chapters
-            raws = [c.get("rawContent") or "" for c in _all_chapters(series_id)]
-            one_offs = 0
-
-            added = aliased = 0
-            for entry in new_entries:
-                src = (entry.get("sourceTerm") or "").strip()
-                translated = entry.get("translatedTerm", "")
-                if not src:
-                    continue
-                dup = find_duplicate(src, translated, current)
-                if dup:
-                    kind, hit = dup
-                    if kind == ALIAS:
-                        if (cjk_source and not _CJK_CHAR_RE.search(src)) or not hit.get("id"):
-                            continue
-                        try:
-                            add_glossary_alias(series_id, hit["id"], src)
-                            hit.setdefault("aliases", []).append(src)
-                            aliased += 1
-                            self._log(f"[Glossary] '{src}' recorded as another spelling of "
-                                      f"'{hit.get('sourceTerm')}' = {hit.get('translatedTerm')}")
-                        except ValueError as e:
-                            print(f"[Glossary] Alias '{src}' not recorded: {e}")
-                    elif rendering_key(translated) != rendering_key(hit.get("translatedTerm", "")):
-                        # The glossary already had this term and the chapter used
-                        # something else — the glossary wins; the chapter needs a look.
-                        self._log(f"[Glossary] Kept '{hit.get('sourceTerm')} = {hit.get('translatedTerm')}': "
-                                  f"this chapter's table proposed '{src} = {translated}' — check the chapter")
-                    continue
-                if cjk_source and not _CJK_CHAR_RE.search(src):
-                    print(f"[Glossary] Skipped '{src}': sourceTerm has no CJK (Latin leak for {source_lang} source)")
-                    continue
-                if _CJK_CHAR_RE.search(translated):
-                    print(f"[Glossary] Skipped '{src}': translatedTerm contains CJK (model bias)")
-                    continue
-                if not is_character(entry):
-                    seen = count_source(src, raws, name_parts=looks_like_full_name(translated))
-                    if seen["chapters"] < 2:
-                        one_offs += 1
-                        continue
-                conflict = find_conflict(src, translated, current)
-                if conflict:
-                    self._log(f"[Glossary] Skipped '{src} = {translated}': contradicts "
-                              f"'{conflict.get('sourceTerm')} = {conflict.get('translatedTerm')}'")
-                    continue
-                try:
-                    current.append(add_glossary_entry(
-                        series_id,
-                        src,
-                        translated,
-                        entry.get("notes", ""),
-                    ))
-                except ValueError as e:
-                    print(f"[Glossary] Skipped '{src}': {e}")
-                    continue
-                added += 1
-
-            if added or aliased:
-                print(f"[Glossary] Auto-applied {added} new term(s), {aliased} alias(es) from chapter {chapter_id}")
-            if one_offs:
-                self._log(f"[Glossary] Not locked: {one_offs} term(s) that appear in only one chapter of the volume")
-        except Exception as e:
-            print(f"[Glossary] Auto-apply error: {e}")
-    
     def start_translation(
         self,
         series_id: str,
@@ -1208,3 +1112,104 @@ class Translator:
         if self._current_chapter_id:
             enriched.setdefault("chapterId", self._current_chapter_id)
         return enriched
+
+
+def auto_apply_chapter_terms(series_id: str, chapter_id: str, log=print):
+    """
+    After a chapter is translated, auto-apply its extracted glossary terms
+    to the series glossary. This gives the next chapter in the batch
+    up-to-date context.
+
+    A proposed term that is already in the glossary under any spelling
+    (term_match.find_duplicate) is never added again. One with a new source
+    spelling but exactly the rendering of an existing name or proper term
+    is recorded as an alias of that entry instead of a second row.
+    """
+    from .storage.series import get_series, add_glossary_entry, add_glossary_alias
+    from .glossary_guard import find_conflict
+    from .term_match import ALIAS, find_duplicate, rendering_key
+    try:
+        chapter = get_chapter(series_id, chapter_id)
+        if not chapter or chapter.get("status") != "done":
+            return
+        glossary_updates = chapter.get("glossaryUpdates") or {}
+        new_entries = glossary_updates.get("entries", [])
+        if not new_entries:
+            return
+
+        series = get_series(series_id)
+        current = list(series.get("glossary", [])) if series else []
+
+        source_lang = (series.get("sourceLanguage") or "") if series else ""
+        cjk_source = _is_cjk_source(source_lang)
+
+        # Lock only what recurs. A term that appears in a single chapter of the
+        # imported volume gains nothing from being locked (that chapter is
+        # already done) and buries the entries that matter. Characters are
+        # always kept — a name mentioned once still needs a fixed spelling.
+        from .glossary_audit import count_source, is_character
+        from .glossary_guard import looks_like_full_name
+        from .storage.chapters import get_chapters as _all_chapters
+        raws = [c.get("rawContent") or "" for c in _all_chapters(series_id)]
+        one_offs = 0
+
+        added = aliased = 0
+        for entry in new_entries:
+            src = (entry.get("sourceTerm") or "").strip()
+            translated = entry.get("translatedTerm", "")
+            if not src:
+                continue
+            dup = find_duplicate(src, translated, current)
+            if dup:
+                kind, hit = dup
+                if kind == ALIAS:
+                    if (cjk_source and not _CJK_CHAR_RE.search(src)) or not hit.get("id"):
+                        continue
+                    try:
+                        add_glossary_alias(series_id, hit["id"], src)
+                        hit.setdefault("aliases", []).append(src)
+                        aliased += 1
+                        log(f"[Glossary] '{src}' recorded as another spelling of "
+                                  f"'{hit.get('sourceTerm')}' = {hit.get('translatedTerm')}")
+                    except ValueError as e:
+                        print(f"[Glossary] Alias '{src}' not recorded: {e}")
+                elif rendering_key(translated) != rendering_key(hit.get("translatedTerm", "")):
+                    # The glossary already had this term and the chapter used
+                    # something else — the glossary wins; the chapter needs a look.
+                    log(f"[Glossary] Kept '{hit.get('sourceTerm')} = {hit.get('translatedTerm')}': "
+                              f"this chapter's table proposed '{src} = {translated}' — check the chapter")
+                continue
+            if cjk_source and not _CJK_CHAR_RE.search(src):
+                print(f"[Glossary] Skipped '{src}': sourceTerm has no CJK (Latin leak for {source_lang} source)")
+                continue
+            if _CJK_CHAR_RE.search(translated):
+                print(f"[Glossary] Skipped '{src}': translatedTerm contains CJK (model bias)")
+                continue
+            if not is_character(entry):
+                seen = count_source(src, raws, name_parts=looks_like_full_name(translated))
+                if seen["chapters"] < 2:
+                    one_offs += 1
+                    continue
+            conflict = find_conflict(src, translated, current)
+            if conflict:
+                log(f"[Glossary] Skipped '{src} = {translated}': contradicts "
+                          f"'{conflict.get('sourceTerm')} = {conflict.get('translatedTerm')}'")
+                continue
+            try:
+                current.append(add_glossary_entry(
+                    series_id,
+                    src,
+                    translated,
+                    entry.get("notes", ""),
+                ))
+            except ValueError as e:
+                print(f"[Glossary] Skipped '{src}': {e}")
+                continue
+            added += 1
+
+        if added or aliased:
+            print(f"[Glossary] Auto-applied {added} new term(s), {aliased} alias(es) from chapter {chapter_id}")
+        if one_offs:
+            log(f"[Glossary] Not locked: {one_offs} term(s) that appear in only one chapter of the volume")
+    except Exception as e:
+        print(f"[Glossary] Auto-apply error: {e}")

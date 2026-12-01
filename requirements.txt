@@ -6,4 +6,6 @@ anthropic>=0.40
 PyJWT[crypto]>=2.8
 python-docx>=1.1.0
 pymupdf>=1.24.0
+# MCP server for Antigravity (mcp_server.py)
+mcp>=2.3,<3
 pyinstaller>=6.0

@@ -785,6 +785,77 @@ class API:
         except Exception as e:
             return {"error": True, "message": str(e)}
 
+    # Reviewer corrections: a fix list that points at paragraph numbers of the exported .docx
+    def corrections_prepare(self, series_id: str, prompt: str, docx_path: str = None):
+        """Map the reviewer's docx paragraph numbers to chapters and draft each fix (nothing is saved)."""
+        try:
+            from core.corrections import prepare
+            series = get_series(series_id) or {}
+            workers = self._get_config().get("workers", [])
+            worker = next((w for w in workers if w.get("id") == series.get("workerId")), None) or (workers[0] if workers else None)
+            if not worker:
+                return {"error": True, "message": "Belum ada worker. Tambahkan worker di Settings."}
+            cfg = self._worker_manager._build_worker_config(worker)
+            docx = open(docx_path, "rb").read() if docx_path else None
+            result = prepare(series_id, prompt or "", lambda: LLMClient(cfg), docx)
+            result["worker"] = worker.get("label", "")
+            result["docxPath"] = docx_path or ""
+            return result
+        except Exception as e:
+            return {"error": True, "message": str(e)}
+
+    def corrections_apply(self, series_id: str, rows, docx_path: str = None):
+        """Write the accepted fixes (chapters archived first); optionally into the reviewed .docx too."""
+        try:
+            if self._worker_manager.is_series_running(series_id):
+                return {"error": True, "message": "Series ini sedang diproses — tunggu sampai selesai."}
+            from core.corrections import apply, apply_to_docx
+            items = json.loads(rows) if isinstance(rows, str) else list(rows or [])
+            result = apply(series_id, items)
+            if docx_path:
+                result["docx"] = apply_to_docx(docx_path, items)
+            return result
+        except Exception as e:
+            return {"error": True, "message": str(e)}
+
+    def pick_docx_file(self):
+        """Native file picker for a .docx (its path is needed to write fixes back into it)."""
+        try:
+            import os
+            import webview
+            result = self._window.create_file_dialog(webview.OPEN_DIALOG, file_types=("Word document (*.docx)",))
+            if not result:
+                return {"error": False, "cancelled": True, "path": ""}
+            path = str(result[0] if isinstance(result, (list, tuple)) else result)
+            return {"error": False, "cancelled": False, "path": path, "name": os.path.basename(path)}
+        except Exception as e:
+            return {"error": True, "message": str(e)}
+
+    # Antigravity (MCP): the agent translates through mcp_server.py, a second process
+    def get_mcp_setup(self):
+        """State of the Antigravity connection (server entry + skill)."""
+        try:
+            from core.mcp_setup import status
+            return status()
+        except Exception as e:
+            return {"error": True, "message": str(e)}
+
+    def install_mcp_antigravity(self):
+        """Add the lwntl server to Antigravity's mcp_config.json (backed up) and install the skill."""
+        try:
+            from core.mcp_setup import install
+            return install()
+        except Exception as e:
+            return {"error": True, "message": str(e)}
+
+    def poll_mcp_changes(self, since=0):
+        """Series the MCP server changed after event `since` (the app polls this for live updates)."""
+        try:
+            from core.mcp_bridge import poll_changes
+            return poll_changes(-1 if since is None else int(since))
+        except Exception as e:
+            return {"error": True, "message": str(e)}
+
     def get_worker_statuses(self):
         """Get worker profiles with runtime and assignment status."""
         try:
